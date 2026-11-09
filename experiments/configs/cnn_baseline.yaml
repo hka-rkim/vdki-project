@@ -1,0 +1,45 @@
+# Basis-Konfiguration für das eigene CNN (Aufgabe 1.5).
+# Von HIER aus wird die Hyperparameter-Studie gestartet: immer nur EINEN Wert ändern
+# (per `--set key=value` oder über study_*.yaml), damit die Wirkung zuordenbar bleibt.
+name: cnn_baseline
+seed: 42
+notes: "Ausgangspunkt: kleines 3-Block-CNN, Standardwerte. Alle weiteren Läufe ändern genau einen Parameter."
+
+data:
+  split: v1               # data/splits/v1/{train,val,test}.csv  (scripts/make_split.py --name v1)
+  grayscale: false
+
+model:
+  type: cnn
+  cnn:
+    conv_blocks: [32, 64, 128]   # Anzahl Filter je Block = Anzahl Faltungsschichten (hier 3)
+    convs_per_block: 1
+    kernel_size: 3               # Filtergröße 3x3 (Alternativen: 5, 7)
+    pool: max
+    activation: relu             # relu | elu | selu | gelu | tanh | leaky_relu | swish
+    batch_norm: true
+    dropout_conv: 0.0
+    global_pooling: false
+    dense_units: [128]           # Neuronen der voll vernetzten Schicht(en)
+    dropout_dense: 0.3
+    augmentation: light          # none | light | strong
+
+training:
+  epochs: 40                     # Obergrenze - Early Stopping beendet früher
+  batch_size: 32
+  optimizer: adam                # adam | adamw | sgd | rmsprop | nadam
+  optimizer_kwargs: {}
+  learning_rate: 0.001
+  loss: sparse_categorical_crossentropy
+  label_smoothing: 0.0
+  class_weights: false           # true bei stark unausgewogenen Klassen
+  early_stopping:
+    enabled: true
+    monitor: val_loss
+    patience: 6
+    restore_best_weights: true
+  reduce_lr:
+    enabled: false
+    factor: 0.5
+    patience: 3
+    min_lr: 1.0e-6

@@ -1,0 +1,24 @@
+# Zeilenenden vereinheitlichen (Windows/Mac/Linux im Team)
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Binärdateien nie als Text behandeln
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.mp4 binary
+*.avi binary
+*.mov binary
+*.keras binary
+*.h5 binary
+*.pkl binary
+*.joblib binary
+*.npz binary
+*.pdf binary
+*.pptx binary
+
+# Notebooks: Konflikte sind häufig -> siehe docs/07_Git_Anleitung_Team.md
+# (Outputs vor dem Commit löschen!)
+*.ipynb text eol=lf

@@ -1,0 +1,97 @@
+# Studienplan für die Hyperparameter-Optimierung des eigenen CNN (Aufgabe 1.6).
+# Jede Variante ändert gegenüber cnn_baseline.yaml GENAU EINE Sache -> Wirkung eindeutig zuordenbar.
+# Start:  python scripts/run_hparam_study.py experiments/configs/cnn_baseline.yaml --study experiments/configs/study_cnn_beispiel.yaml
+#
+# Reihenfolge-Empfehlung (jeweils den Gewinner in die nächste Runde übernehmen = "Koordinatenabstieg"):
+#   Runde 1: Lernrate      Runde 2: Batchgröße      Runde 3: Architektur (Blöcke/Filter/Kernel)
+#   Runde 4: Aktivierung   Runde 5: Optimierer      Runde 6: Regularisierung (Dropout/Augmentation)   Runde 7: Loss
+# Nach jeder Runde: Basis-YAML anpassen (Gewinner eintragen) und neue study-Datei anlegen (study_runde2.yaml ...).
+
+variants:
+  # --- Lernrate ---------------------------------------------------------------
+  - name: cnn_lr_1e-2
+    notes: "Lernrate 10x größer: erwartet schneller, evtl. instabil/divergent"
+    set: {training.learning_rate: 0.01}
+  - name: cnn_lr_1e-4
+    notes: "Lernrate 10x kleiner: erwartet langsamer, glatter, evtl. unterangepasst bei 40 Epochen"
+    set: {training.learning_rate: 0.0001}
+
+  # --- Batchgröße ---------------------------------------------------------------
+  - name: cnn_bs_8
+    notes: "kleine Batches: mehr Rauschen im Gradienten, oft bessere Generalisierung, langsamer"
+    set: {training.batch_size: 8}
+  - name: cnn_bs_64
+    notes: "große Batches: glatter, schneller je Epoche, evtl. schlechtere Generalisierung"
+    set: {training.batch_size: 64}
+
+  # --- Architektur ---------------------------------------------------------------
+  - name: cnn_2bloecke
+    notes: "weniger Schichten: weniger Kapazität"
+    set: {model.cnn.conv_blocks: [32, 64]}
+  - name: cnn_4bloecke
+    notes: "mehr Schichten: mehr Kapazität, Overfitting-Gefahr"
+    set: {model.cnn.conv_blocks: [32, 64, 128, 256]}
+  - name: cnn_kernel5
+    notes: "größere Filter 5x5"
+    set: {model.cnn.kernel_size: 5}
+  - name: cnn_dense256
+    notes: "mehr Neuronen im Dense-Layer"
+    set: {model.cnn.dense_units: [256]}
+  - name: cnn_gap
+    notes: "GlobalAveragePooling statt Flatten: deutlich weniger Parameter"
+    set: {model.cnn.global_pooling: true}
+
+  # --- Aktivierungsfunktion ---------------------------------------------------------------
+  - name: cnn_act_elu
+    notes: "ELU statt ReLU"
+    set: {model.cnn.activation: elu}
+  - name: cnn_act_tanh
+    notes: "tanh statt ReLU (erwartet: langsamer, Sättigung)"
+    set: {model.cnn.activation: tanh}
+  - name: cnn_act_leaky
+    notes: "Leaky ReLU (gegen 'tote' Neuronen)"
+    set: {model.cnn.activation: leaky_relu}
+
+  # --- Optimierer ---------------------------------------------------------------
+  - name: cnn_opt_sgd_momentum
+    notes: "SGD mit Momentum 0.9, lr 0.01 (SGD braucht größere Lernrate als Adam)"
+    set: {training.optimizer: sgd, training.optimizer_kwargs: {momentum: 0.9}, training.learning_rate: 0.01}
+  - name: cnn_opt_rmsprop
+    notes: "RMSprop"
+    set: {training.optimizer: rmsprop}
+  - name: cnn_opt_adamw
+    notes: "AdamW (Adam mit entkoppeltem Weight Decay)"
+    set: {training.optimizer: adamw}
+
+  # --- Regularisierung ---------------------------------------------------------------
+  - name: cnn_dropout_0
+    notes: "ohne Dropout -> Overfitting-Vergleich"
+    set: {model.cnn.dropout_dense: 0.0}
+  - name: cnn_dropout_05
+    notes: "Dropout 0.5"
+    set: {model.cnn.dropout_dense: 0.5}
+  - name: cnn_aug_none
+    notes: "ohne Augmentierung -> zeigt den Nutzen der Augmentierung"
+    set: {model.cnn.augmentation: none}
+  - name: cnn_aug_strong
+    notes: "starke Augmentierung"
+    set: {model.cnn.augmentation: strong}
+  - name: cnn_no_batchnorm
+    notes: "ohne BatchNorm"
+    set: {model.cnn.batch_norm: false}
+
+  # --- Lossfunktion ---------------------------------------------------------------
+  - name: cnn_loss_labelsmoothing
+    notes: "Kreuzentropie mit Label Smoothing 0.1 (weniger überkonfident)"
+    set: {training.loss: categorical_crossentropy, training.label_smoothing: 0.1}
+  - name: cnn_loss_focal
+    notes: "Focal Loss (betont schwere Beispiele / seltene Klassen)"
+    set: {training.loss: focal}
+
+  # --- Epochen / Early Stopping ---------------------------------------------------------------
+  - name: cnn_no_earlystop
+    notes: "ohne Early Stopping, feste 40 Epochen -> zeigt Overfitting in den Kurven"
+    set: {training.early_stopping.enabled: false}
+  - name: cnn_reduce_lr
+    notes: "Lernrate halbieren, wenn val_loss 3 Epochen stagniert"
+    set: {training.reduce_lr.enabled: true}

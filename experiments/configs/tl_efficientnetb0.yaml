@@ -1,0 +1,35 @@
+# Transfer Learning Modell 3/3: EfficientNetB0 (modern, sehr gutes Verhältnis Genauigkeit/Größe).
+# Hinweis: EfficientNet erwartet Eingaben 0..255 - das erledigt BasePreprocess automatisch.
+name: tl_efficientnetb0
+seed: 42
+notes: "Transfer Learning Basis-Lauf EfficientNetB0, Basis eingefroren."
+
+data:
+  split: v1
+  grayscale: false
+
+model:
+  type: transfer
+  transfer:
+    base_model: EfficientNetB0
+    resize_to: 224
+    weights: imagenet
+    pooling: avg
+    dense_units: [128]
+    dropout: 0.3
+    activation: relu
+    augmentation: light
+
+training:
+  epochs: 25
+  batch_size: 32
+  optimizer: adam
+  learning_rate: 0.001
+  loss: sparse_categorical_crossentropy
+  early_stopping: {enabled: true, monitor: val_loss, patience: 5, restore_best_weights: true}
+
+fine_tuning:
+  enabled: false
+  unfreeze_layers: 30
+  epochs: 10
+  learning_rate: 1.0e-5

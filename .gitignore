@@ -1,0 +1,95 @@
+# ===============================================================
+# .gitignore für rkim-roboterposen
+# Regel: In Git kommt nur, was klein, textbasiert und von Hand
+# erzeugt ist (Code, Konfigs, Doku, Manifest-CSVs, kleine Plots).
+# Alles Große/Generierte (Bilder, Videos, Modelle, venvs) bleibt draußen.
+# ===============================================================
+
+# --- Python -----------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# --- Virtuelle Umgebungen (jedes Teammitglied legt seine eigene an) ---
+.venv/
+.venv*/
+venv/
+env/
+ENV/
+
+# --- IDE / OS ---------------------------------------------------
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+# .vscode/ wird bewusst versioniert (gemeinsame Einstellungen),
+# aber persönliche Dateien nicht:
+.vscode/*.local.json
+
+# --- Daten: Rohdaten, Videos, Zuschnitte sind zu groß für Git ---
+# (Verteilung über gemeinsamen Cloud-Ordner, siehe data/README.md)
+data/raw/**
+data/roi/**
+data/processed/**
+data/processed_*/**
+data/videos/**
+data/trajectories/**
+data/synthetic/**
+# ... aber Ordnerstruktur (.gitkeep), READMEs, Manifeste und Splits behalten:
+!data/**/
+!data/**/.gitkeep
+!data/**/README.md
+!data/splits/**
+!data/manifests/**
+
+# --- Experimente & Modelle --------------------------------------
+# Funktionstest-Läufe mit synthetischen Daten gehören nicht ins Protokoll des Teams:
+experiments/runs/*synthetic*/
+experiments/runs_motion/*synthetic*/
+experiments/runs*/summary_synthetic.csv
+data/splits/synthetic/
+# Modelle sind groß (MB bis GB) -> nicht in Git, sondern in den
+# gemeinsamen Cloud-Ordner / in das Abgabe-ZIP.
+*.keras
+*.h5
+*.hdf5
+*.tflite
+*.pb
+*.pt
+*.pth
+*.onnx
+*.joblib
+*.pkl
+*.npz
+*.npy
+models/**
+!models/README.md
+!models/.gitkeep
+# Run-Ordner: Kennzahlen, Konfigs und Plots SOLLEN ins Git
+# (werden für die Ausarbeitung gebraucht), Modelle werden oben ausgeschlossen.
+experiments/runs/**/checkpoints/
+experiments/runs/**/*.keras
+experiments/runs/**/*.h5
+experiments/runs/**/logs/
+experiments/tensorboard/
+
+# --- Report / Präsentation --------------------------------------
+report/*.pdf
+!report/Abgabe_FINAL.pdf
+report/**/*.pptx~
+report/**/~$*
+
+# --- Sonstiges --------------------------------------------------
+*.log
+*.tmp
+*.bak
+*.zip

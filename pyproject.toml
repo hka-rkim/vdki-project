@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "robotpose"
+version = "0.1.0"
+description = "RKIM WS26/27 - Erkennung von Roboterposen (CNN) und Roboterbewegungen (eigene Verfahren)"
+readme = "README.md"
+requires-python = ">=3.10"
+# Die eigentlichen Abhängigkeiten stehen in requirements.txt (dort mit Erklärungen).
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]

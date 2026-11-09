@@ -1,0 +1,28 @@
+# Schneller Funktionstest mit synthetischen Daten (scripts/make_synthetic_data.py vorher ausführen).
+# Zweck: prüfen, dass die gesamte Kette läuft - NICHT für die Abgabe.
+name: synthetic_smoke
+seed: 1
+notes: "Smoke-Test der Pipeline mit künstlichen Strichmännchen-Robotern."
+
+data:
+  split: synthetic
+  grayscale: false
+
+model:
+  type: cnn
+  cnn:
+    conv_blocks: [16, 32]
+    kernel_size: 3
+    activation: relu
+    batch_norm: true
+    dense_units: [32]
+    dropout_dense: 0.2
+    augmentation: light
+
+training:
+  epochs: 15
+  batch_size: 16
+  optimizer: adam
+  learning_rate: 0.001
+  loss: sparse_categorical_crossentropy
+  early_stopping: {enabled: true, monitor: val_loss, patience: 5, restore_best_weights: true}
