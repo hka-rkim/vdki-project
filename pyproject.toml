@@ -1,20 +1,21 @@
-[build-system]
-requires = ["setuptools>=68"]
-build-backend = "setuptools.build_meta"
-
 [project]
-name = "robotpose"
+name = "vdki-project"
 version = "0.1.0"
-description = "RKIM WS26/27 - Erkennung von Roboterposen (CNN) und Roboterbewegungen (eigene Verfahren)"
-readme = "README.md"
-requires-python = ">=3.10"
-# Die eigentlichen Abhängigkeiten stehen in requirements.txt (dort mit Erklärungen).
-dependencies = []
+requires-python = ">=3.12"
+dependencies = [
+    "lightning>=2.6.6",
+    "marimo>=0.26.1",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "opencv-python>=5.1.0.95",
+    "torch>=2.15.0",
+    "torchvision>=0.29.2",
+]
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.uv]
+package = false
 
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-addopts = "-q"
-filterwarnings = ["ignore::DeprecationWarning"]
+[dependency-groups]
+dev = [
+    "ruff>=0.17.6",
+]
