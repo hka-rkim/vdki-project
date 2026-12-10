@@ -1,0 +1,41 @@
+# Step 2: viewport -> photo (scripts/generate_photos.py)
+
+comfy_dir: ~/ComfyUI
+address: 127.0.0.1:8188
+seed: 0                      # prompt choice and FLUX seed are derived from this + the sample id
+
+generation:
+  unet: flux3-image-klein-int8-convrot.safetensors
+  steps: 16
+  megapixels: 1.0            # output size; keep at ~1 MP, downscale afterwards (smaller outputs change the image)
+  ref_megapixels: 1.0
+
+# {placeholders} are filled with a random entry of the matching list below.
+template: >
+  Turn <ref_image_0> into a real full-color photograph of an industrial robot arm in {setting}.
+  Keep the robot exactly as in <ref_image_0>: identical pose, joint angles, link shapes, proportions,
+  colors, camera angle, framing and position in the frame. Replace the grey viewport floor, grid lines
+  and plain background with the real environment; the robot base is bolted to {mount}.
+  {lighting}. Natural shadows under the robot, realistic materials and slight camera sensor noise.
+
+variables:
+  setting:
+    - an automotive body-in-white welding cell with safety fences and parts fixtures
+    - a car assembly line with conveyor tracks and partially assembled car bodies in the background
+    - a warehouse palletizing station with stacked cardboard boxes and wooden pallets
+    - a CNC machine tending cell next to a milling machine with metal chips on the floor
+    - a food packaging line in a clean white production hall with stainless steel conveyors
+    - an electronics factory with ESD-safe workbenches and component trays
+    - a university robotics lab with workbenches, aluminum profiles, monitors and cable trays
+    - a metal fabrication shop with welding curtains and steel sheets
+    - a logistics center with roller conveyors and plastic totes
+  mount:
+    - a grey concrete factory floor with yellow safety markings
+    - a steel pedestal on the factory floor
+    - a heavy steel workbench
+    - a linear rail base on the floor
+  lighting:
+    - Bright overhead LED high-bay lighting
+    - Cool fluorescent ceiling light
+    - Mixed daylight from large windows and ceiling lights
+    - Dim warm evening light with a few spotlights

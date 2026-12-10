@@ -1,0 +1,27 @@
+# Step 1: MuJoCo viewports (scripts/render_viewports.py)
+
+seed: 0
+samples_per_robot: 10
+
+image:                       # viewport resolution (FLUX output keeps this aspect ratio)
+  width: 1024
+  height: 768
+
+# name -> robot_descriptions module (MJCF). `uv run python -c "import robot_descriptions"` lists more.
+robots:
+  ur5e: ur5e_mj_description
+  ur10e: ur10e_mj_description
+
+joint_margin: 0.05           # stay this fraction of the range away from joint limits
+
+camera:                      # free camera around the robot
+  azimuth: [0, 360]          # degrees
+  elevation: [-45, -5]       # degrees, negative = looking down
+  distance: [1.3, 2.2]       # multiples of the robot's current size
+  lookat_jitter: 0.1         # fraction of the robot's size
+
+checks:                      # reject views where the robot is too small/large or cut off
+  min_fill: 0.04
+  max_fill: 0.45
+  max_border: 0.0
+max_attempts: 300          # collision checks are cheap; only collision-free poses get rendered

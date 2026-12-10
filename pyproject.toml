@@ -3,17 +3,26 @@ name = "vdki-project"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "aiohttp>=3.14.5",
     "lightning>=2.6.6",
     "marimo>=0.26.1",
     "matplotlib>=3.11.2",
+    "mujoco>=4.1.0",
     "numpy>=2.5.5",
     "opencv-python>=5.1.0.95",
+    "pillow>=13.0.0",
+    "pyyaml>=6.0.4",
+    "robot-descriptions>=3.4.0",
     "torch>=2.15.0",
     "torchvision>=0.29.2",
 ]
 
-[tool.uv]
-package = false
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "vdki"
 
 [dependency-groups]
 dev = [
