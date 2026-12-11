@@ -1,0 +1,14 @@
+# Step 2, variant A2: FLUX 3 Klein edit + differential diffusion (scripts/generate_photos.py --prompts configs/prompts_diffdiff.yaml)
+# Per-pixel denoise: background 1.0 (completely new, no grey viewport left), robot + mount `robot_denoise`
+# (re-textured into a real object, geometry cannot drift). Everything else comes from prompts.yaml.
+extends: prompts.yaml
+
+generation:
+  unet: flux3-image-klein-int8-convrot.safetensors
+  steps: 16
+  megapixels: 1.0
+  ref_megapixels: 1.0
+  denoise: 0.99               # < 1 so the start image gets encoded; the map sets the real per-pixel strength
+  init: noise
+  robot_denoise: 0.6
+  retry_denoise: [0.99, 0.99] # retries only change the seed

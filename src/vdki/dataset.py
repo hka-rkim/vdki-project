@@ -41,6 +41,7 @@ def viewport_files(run: str, sid: str) -> dict[str, Path]:
     return {
         "rgb": d / f"{sid}_rgb.png",
         "mask": d / f"{sid}_mask.png",
+        "mount_mask": d / f"{sid}_mount.png",   # pedestal / plate / table under the robot (may be empty)
         "depth": d / f"{sid}_depth.npy",
         "meta": d / f"{sid}.json",
     }
@@ -48,7 +49,7 @@ def viewport_files(run: str, sid: str) -> dict[str, Path]:
 
 def photo_files(run: str, sid: str) -> dict[str, Path]:
     d = photo_dir(run)
-    return {"image": d / f"{sid}.png", "meta": d / f"{sid}.json"}
+    return {"image": d / f"{sid}.png", "meta": d / f"{sid}.json", "check": d / f"{sid}_check.json"}
 
 
 def list_ids(run_dir: Path) -> list[str]:

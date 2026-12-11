@@ -1,0 +1,25 @@
+# Step 2, variant A3: like A2 (differential diffusion), with three levels instead of two and a prompt against
+# blurry backgrounds. Intended for Filament viewports (sim.yaml render.engine: filament), whose robot already has
+# soft shadows, ambient occlusion and environment lighting, so it needs less repainting.
+#   uv run scripts/generate_photos.py --run <run> --prompts configs/prompts_a3.yaml --photos <run>_A3
+extends: prompts.yaml
+
+generation:
+  unet: flux3-image-klein-int8-convrot.safetensors
+  steps: 16
+  megapixels: 1.0
+  ref_megapixels: 1.0
+  denoise: 0.99               # < 1 so the start image gets encoded; the map sets the real per-pixel strength
+  init: noise
+  robot_denoise: 0.65         # shape + position fixed, surface becomes real
+  mount_denoise: 0.85         # pedestal / plate / table: stays in place but may turn into a real object
+  retry_denoise: [0.99, 0.99] # retries only change the seed
+
+template: >
+  Turn <ref_image_0> into a real full-color photograph of an industrial robot arm in {setting}.
+  Keep the robot exactly as in <ref_image_0>: identical pose, joint angles, link shapes, proportions,
+  colors, camera angle and perspective. The robot must keep exactly the same size and position in the frame;
+  do not zoom, crop, shift or reframe the image. {mount}
+  Replace the plain floor, grid lines and background of <ref_image_0> with the real environment.
+  {lighting}. {camera}. Deep depth of field: the background is as sharp and detailed as the robot,
+  like a photo taken at f/8. Natural shadows under the robot and realistic materials.

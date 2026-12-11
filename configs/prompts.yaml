@@ -9,33 +9,116 @@ generation:
   steps: 16
   megapixels: 1.0            # output size; keep at ~1 MP, downscale afterwards (smaller outputs change the image)
   ref_megapixels: 1.0
+  # img2img: start from the encoded viewport instead of pure noise. 1.0 lets FLUX re-frame the image (robot
+  # enlarged/shifted -> wrong labels in ~60 % of the photos); 0.8 keeps the composition and still looks real.
+  denoise: 0.8
+  retry_denoise: [0.75, 0.7]  # for photos rejected by check_photos.py (generate_photos.py --redo-rejected)
+  # img2img start image: "viewport" (as is) or "noise" (robot + mount from the viewport, background replaced by
+  # colour noise -- otherwise the grey viewport floor partly survives low denoise values)
+  init: noise
 
 # {placeholders} are filled with a random entry of the matching list below.
 template: >
   Turn <ref_image_0> into a real full-color photograph of an industrial robot arm in {setting}.
   Keep the robot exactly as in <ref_image_0>: identical pose, joint angles, link shapes, proportions,
-  colors, camera angle, framing and position in the frame. Replace the grey viewport floor, grid lines
-  and plain background with the real environment; the robot base is bolted to {mount}.
-  {lighting}. Natural shadows under the robot, realistic materials and slight camera sensor noise.
+  colors, camera angle and perspective. The robot must keep exactly the same size and position in the frame;
+  do not zoom, crop, shift or reframe the image. {mount}
+  Replace the grey viewport floor, grid lines and plain background with the real environment.
+  {lighting}. {camera}. Natural shadows under the robot and realistic materials.
+
+# {mount} depends on what the robot stands on in the viewport (viewport meta "mount.type"); the mount is
+# rendered by MuJoCo, FLUX only turns it into a real object and must not add or change one.
+mount:
+  floor:
+    - The robot base is bolted directly to the floor; do not add any pedestal, platform or table.
+  plate:
+    - The robot base is bolted to the flat steel base plate shown in <ref_image_0>, lying on the floor.
+  pedestal:
+    - The robot stands on the stepped rectangular steel pedestal shown in <ref_image_0>; keep the pedestal's shape, size and color exactly, make it a real welded steel riser bolted to the floor.
+  pedestal_round:
+    - The robot stands on the cylindrical steel pedestal with bolted flange rings shown in <ref_image_0>; keep the cylinder's shape, size and color exactly, make it a real heavy-duty welded industrial steel pedestal bolted to the floor.
+  table:
+    - The robot is mounted on the industrial aluminum-profile workbench shown in <ref_image_0>; keep the workbench's tabletop, aluminum frame legs, crossbars and position exactly, make it a real factory assembly table.
+
+# {tool} depends on viewport meta "tool.type" so FLUX preserves CAD grippers cleanly and does not hallucinate extra tools.
+tool:
+  none:
+    - The robot flange has no gripper or tool attached; keep the bare flange cleanly visible and do not add any extra gripper.
+  gripper:
+    - Keep the industrial robot gripper mounted on the flange in <ref_image_0> with identical shape, fingers and orientation, rendered as real machined metal and dark industrial polymer.
+  welding_spindle:
+    - Keep the cylindrical welding torch / spindle tool mounted on the flange in <ref_image_0> with identical shape and orientation, rendered as real industrial metal hardware.
+  suction_spider:
+    - Keep the vacuum suction gripper frame mounted on the flange in <ref_image_0> with identical shape and orientation, rendered as real machined aluminum and black rubber suction cups.
 
 variables:
-  setting:
-    - an automotive body-in-white welding cell with safety fences and parts fixtures
-    - a car assembly line with conveyor tracks and partially assembled car bodies in the background
-    - a warehouse palletizing station with stacked cardboard boxes and wooden pallets
-    - a CNC machine tending cell next to a milling machine with metal chips on the floor
-    - a food packaging line in a clean white production hall with stainless steel conveyors
-    - an electronics factory with ESD-safe workbenches and component trays
-    - a university robotics lab with workbenches, aluminum profiles, monitors and cable trays
-    - a metal fabrication shop with welding curtains and steel sheets
-    - a logistics center with roller conveyors and plastic totes
-  mount:
-    - a grey concrete factory floor with yellow safety markings
-    - a steel pedestal on the factory floor
-    - a heavy steel workbench
-    - a linear rail base on the floor
+  setting_cobot:
+    - a compact industrial robot cell with extruded aluminum framing, clear polycarbonate safety panels and a conveyor belt
+    - a yellow-and-black caged collaborative robot workstation with light curtains, status tower light and a control cabinet
+    - a university robotics laboratory with workbenches, extruded aluminum frames, computer monitors, oscilloscopes and cable trays
+    - a bright university mechatronics lab with technical posters, whiteboards, tools on pegboards and metal worktables
+    - an electronics assembly factory with ESD-safe workbenches, component feeder trays, soldering stations and overhead task lamps
+    - a PCB inspection and testing station in an electronics production hall with conveyor rails and status displays
+    - a precision optical and metrology lab with dark granite inspection tables, calibration rigs and glass partitions
+    - a cleanroom semiconductor and medical device assembly room with white wall panels, HEPA ceiling vents and stainless steel benches
+    - a pharmaceutical packaging cell with stainless steel tables, blister-pack chutes and glass safety enclosures
+    - a CNC machine tending cell right beside a modern enclosed milling center with coolant pipes and tool racks
+    - a small-batch precision machining workshop with lathe machines, tool cabinets, metal shelving and parts bins
+    - a food and beverage packaging line in a bright white production hall with blue modular conveyor belts and stainless steel rails
+    - a compact quality-control test bench with pneumatic fixtures, sensor cables, aluminum profiles and an HMI touchscreen panel
+    - a 3D printing and additive manufacturing lab with industrial polymer printers, shelving racks and ventilation ducts
+    - a trade fair robotics booth with aluminum truss lighting, product banners and blurred visitors in the far background
+    - a logistics order-picking station with plastic totes, roller conveyors, barcode scanners and metal racking
+    - a battery module assembly workstation with aluminum framing, safety glass doors and electrical test racks
+    - an industrial R&D workshop with steel and wooden workbenches, shipping boxes, cables and parts shelving
+  setting_big:
+    - an automotive body-in-white welding cell enclosed by yellow-and-black steel mesh safety fences, welding fixtures and cable tracks
+    - a modern car manufacturing assembly line with overhead conveyor tracks, steel trusses and partially assembled car frames in the far background
+    - a fenced industrial robot cell with yellow safety posts, dark wire-mesh barriers, electrical control cabinets and warning floor tape
+    - a heavy-duty palletizing station in a logistics warehouse with stacked cardboard cartons, wooden Euro-pallets and roller conveyors
+    - a large CNC machining hall next to an open-door machining center, chip conveyor, coolant tank and stacked metal billets
+    - a metal fabrication and sheet-metal shop with welding curtains, steel beams, stacked metal plates and worktables
+    - a plastic injection molding hall with large industrial molding presses, hopper dryers and stacked plastic crates
+    - a battery pack production line inside a clean automotive gigafactory with glass safety enclosures and AGV floor markings
+    - a high-volume logistics distribution center with tall pallet racking, conveyor sorters and stacked blue plastic totes
+    - an industrial foundry and casting hall with dark concrete walls, overhead steel cranes, ladles and metal molds
+    - an aerospace assembly hangar with bright high-bay roof trusses, assembly jigs and aluminum fuselage structures
+    - a heavy mechanical engineering workshop with overhead bridge crane, tool chests, steel frames and industrial machinery
+    - a woodworking and furniture production hall with panel saws, dust extraction pipes and stacked timber boards
+    - a beverage bottling and crate-stacking plant with stainless steel conveyors, shrink-wrap tunnels and stacked pallets
+    - an automated deburring and grinding booth with industrial exhaust ducts, steel worktables and safety curtains
+    - an industrial trade fair hall with bright overhead spotlights, company banners, truss frames and steel barriers
+    - a steel-framed factory test cell with orange and grey safety fencing, electrical control panels and tool carts
+    - a bright modern smart-factory hall with glass office mezzanine, modular assembly stations and overhead cable trays
+  floor_detail:
+    - on a smooth grey industrial epoxy floor with faint scuff marks
+    - on a light grey factory floor with yellow-and-black safety boundary markings
+    - on a worn concrete workshop floor with subtle expansion joints
+    - on a clean polished concrete hall floor with soft overhead reflections
+    - on a speckled industrial resin floor with painted safety lines
+    - on clean light-grey laboratory vinyl flooring
+    - on a brushed concrete factory floor with heavy floor cable covers
+    - on a slightly dusty concrete warehouse floor
+    - on a dark matte industrial floor with subtle wear marks
+    - on bright cleanroom floor tiles with crisp reflections
   lighting:
     - Bright overhead LED high-bay lighting
-    - Cool fluorescent ceiling light
-    - Mixed daylight from large windows and ceiling lights
-    - Dim warm evening light with a few spotlights
+    - Cool neutral fluorescent ceiling tubes
+    - Mixed natural daylight from tall factory windows and overhead ceiling lights
+    - Dim warm late-afternoon light with focused industrial spotlights
+    - Harsh angled sunlight through roof skylights casting crisp shadows
+    - Soft diffuse overcast skylight illumination
+    - Night shift lighting with darker hall background and bright local work lights
+    - Warm sodium-tinted industrial hall lighting
+    - Strong backlight from large frosted windows behind the workstation
+    - Crisp bright white laboratory ceiling panel lighting
+    - Slightly uneven workshop lighting with fluorescent strips and shaded corners
+    - Clean bright showroom and trade-fair spotlighting
+  camera:
+    - Sharp DSLR photograph taken at f/8
+    - Realistic smartphone photograph with subtle sensor grain and natural auto white balance
+    - Wide-angle photograph from a robotics engineer's handheld camera, everything in sharp focus
+    - Slightly grainy photograph from a fixed industrial cell monitoring camera
+    - Professional industrial installation photograph with clean natural contrast
+    - Candid maintenance technician photograph taken on a phone camera
+    - Documentary factory floor photograph with crisp details and natural colors

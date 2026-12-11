@@ -1,0 +1,20 @@
+# Step 2, variant C: FLUX.2 Klein 9B (distilled, fp8) instead of FLUX 3 Klein, otherwise like A3
+# (differential diffusion with three levels, same prompts). Realism comparison.
+#   uv run scripts/generate_photos.py --run <run> --prompts configs/prompts_flux2.yaml --photos <run>_C
+# Model (gated, FLUX non-commercial licence): black-forest-labs/FLUX.2-klein-9b-fp8 -> models/diffusion_models,
+# text encoder Comfy-Org/Flux-2-Klein-9B qwen_3_8b_fp8mixed -> models/text_encoders.
+extends: prompts_a3.yaml
+
+generation:
+  backend: flux2
+  unet: flux-2-klein-9b-fp8.safetensors
+  clip: qwen_3_8b_fp8mixed.safetensors
+  vae: flux2-vae.safetensors
+  steps: 8                    # distilled model: 4 is the default; 8 gives the per-pixel map finer steps
+  megapixels: 1.0
+  ref_megapixels: 1.0
+  denoise: 0.99
+  init: noise
+  robot_denoise: 0.65
+  mount_denoise: 0.85
+  retry_denoise: [0.99, 0.99]

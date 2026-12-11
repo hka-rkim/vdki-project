@@ -1,0 +1,34 @@
+# Step 2, variant A4 (d85 tight): calibrated for FLUX 3 Klein's ModelSamplingFlux(shift=2.77259)
+# and pixel-aligned Filament viewports (mjv_averageCamera fix).
+#   - robot_denoise: 0.85 -> unlocks last 4/16 steps (sigma <= 0.84): removes CAD facets & adds hall reflections
+#     while keeping true sub-pixel geometry shift ~0.35 px (zero inward erosion on thin cobot links).
+#   - mount_denoise: 0.95 -> unlocks last 8/16 steps so base plates/pedestals weather realistically.
+#   - tight_init + erode_robot=false + feather=3 -> keeps every pixel inside the robot mask locked to robot_denoise.
+#   - Prompt explicitly forbids other robots in the background (avoids unlabeled background robots).
+#
+#   uv run scripts/generate_photos.py --run pilot04 --prompts configs/prompts_a4.yaml --photos pilot04_a4
+extends: prompts_a3.yaml
+
+generation:
+  unet: flux3-image-klein-int8-convrot.safetensors
+  steps: 16
+  megapixels: 1.0
+  ref_megapixels: 1.0
+  denoise: 0.99
+  init: noise
+  tight_init: true
+  robot_denoise: 0.85
+  mount_denoise: 0.95
+  erode_robot: false
+  feather: 3
+  retry_denoise: [0.99, 0.99]
+
+template: >
+  Turn <ref_image_0> into a real full-color photograph of an industrial robot arm in {setting}, {floor_detail}.
+  Keep the robot exactly as in <ref_image_0>: identical pose, joint angles, link shapes, proportions,
+  colors, camera angle and perspective. The robot must keep exactly the same size and position in the frame;
+  do not zoom, crop, shift or reframe the image. {view_angle} {mount} {tool}
+  Only this single robot arm is in the scene; no other robots in the background.
+  Replace the plain floor, grid lines and background of <ref_image_0> with the real environment.
+  {lighting}. {camera}. Deep depth of field: the background is as sharp and detailed as the robot,
+  like a photo taken at f/8. Natural shadows under the robot and realistic materials.

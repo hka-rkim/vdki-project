@@ -12,9 +12,41 @@ from vdki.sim.robots import Robot
 class Viewport:
     rgb: np.ndarray        # (H, W, 3) uint8
     mask: np.ndarray       # (H, W) bool, True = robot
+    mount_mask: np.ndarray  # (H, W) bool, True = pedestal / plate / table the robot stands on
     depth: np.ndarray      # (H, W) float32, metres along the view axis
     keypoints: np.ndarray  # (K, 3): u, v in pixels, visible-in-frame flag
     camera: dict           # pose + intrinsics, JSON-serialisable
+
+
+class FilamentRGB:
+    """Physically based RGB image (MuJoCo's Filament renderer) of the same scene and camera as the classic
+    renderer. Labels (mask, depth) still come from the classic renderer; both use MuJoCo's frustum, so the
+    geometry is pixel-identical."""
+
+    def __init__(self, robot: Robot, width: int, height: int):
+        from mujoco import mjrf
+        self.ctx = mjrf.Context(mjrf.ContextConfig())
+        self.robot = robot
+        self.pixels = np.empty((height, width, 3), np.uint8)
+        self._mount = None
+        self._tool = None
+
+    def _build(self) -> None:
+        """Filament takes the geom sizes once, when the scene is built; mounts & tools are resized per sample."""
+        from mujoco.rendering.filament import model_scene, renderer
+        self.r = renderer.Renderer(self.ctx)
+        self.scene = model_scene.ModelScene(self.ctx, self.robot.model, self.r.scene("scene"))
+        self.r.target("rgb", self.pixels)
+        self._mount = dict(self.robot.mount)
+        self._tool = dict(self.robot.tool)
+
+    def render(self, glcam: mujoco.MjvGLCamera) -> np.ndarray:
+        from mujoco.rendering.filament import renderer
+        if self._mount != self.robot.mount or self._tool != self.robot.tool:
+            self._build()
+        self.scene.update(self.robot.data)
+        self.r.render([renderer.View(scene="scene", target="rgb", camera=glcam)])
+        return self.pixels.copy()
 
 
 class ViewportRenderer:
@@ -23,12 +55,16 @@ class ViewportRenderer:
         self.width, self.height = width, height
         self.r = mujoco.Renderer(robot.model, height, width)
         self.robot_geoms = robot.robot_geoms()
+        self.filament = FilamentRGB(robot, width, height) if robot.look else None
 
     def render(self, cam: mujoco.MjvCamera) -> Viewport:
         m, d, r = self.robot.model, self.robot.data, self.r
         r.update_scene(d, cam)
-        rgb = r.render().copy()
-        camera = self._camera_params()
+        # Classic mono rendering uses the averaged center camera; camera[0] / camera[1] are the left/right stereo eyes
+        # (~3.4 cm offset, which shifts close robots by 10-22 px horizontally relative to the classic mask & depth).
+        glcam = mujoco.mjv_averageCamera(r.scene.camera[0], r.scene.camera[1])
+        rgb = self.filament.render(glcam) if self.filament else r.render().copy()
+        camera = self._camera_params(glcam)
 
         r.enable_depth_rendering()
         depth = r.render().astype(np.float32)
@@ -37,13 +73,15 @@ class ViewportRenderer:
         r.enable_segmentation_rendering()
         seg = r.render()
         r.disable_segmentation_rendering()
-        mask = (seg[..., 1] == mujoco.mjtObj.mjOBJ_GEOM) & np.isin(seg[..., 0], self.robot_geoms)
+        is_geom = seg[..., 1] == mujoco.mjtObj.mjOBJ_GEOM
+        mask = is_geom & np.isin(seg[..., 0], self.robot.robot_geoms())
+        mount_ids = [g for g in self.robot.scene_geoms if g != self.robot.floor_geom]
+        mount_mask = is_geom & np.isin(seg[..., 0], mount_ids)
 
         keypoints = self.project(self.robot.keypoints_3d(), camera)
-        return Viewport(rgb, mask, depth, keypoints, camera)
+        return Viewport(rgb, mask, mount_mask, depth, keypoints, camera)
 
-    def _camera_params(self) -> dict:
-        c = self.r.scene.camera[0]
+    def _camera_params(self, c: mujoco.MjvGLCamera) -> dict:
         # MuJoCo leaves frustum_width = 0 for free cameras, meaning "derive it from the aspect ratio"
         half_width = c.frustum_width or (c.frustum_top - c.frustum_bottom) / 2 * self.width / self.height
         return {

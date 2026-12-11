@@ -1,0 +1,34 @@
+# Step 2, backend B: Z-Image-Turbo + Fun ControlNet Union (scripts/generate_photos.py --prompts configs/prompts_zimage.yaml)
+# The structure comes from the canny edges of robot + mount (ControlNet), colours from the img2img start image and
+# the prompt. Everything not set here (comfy_dir, seed, variables) comes from `extends`.
+extends: prompts.yaml
+
+generation:
+  backend: zimage
+  unet: z_image_turbo_int8_convrot.safetensors
+  clip: qwen_3_4b_fp8_mixed.safetensors
+  vae: ae.safetensors
+  controlnet: Z-Image-Turbo-Fun-Controlnet-Union-2.1-2602-8steps.safetensors
+  steps: 8
+  megapixels: 1.0
+  strength: 0.85
+  denoise: 0.9                # img2img from the viewport robot on colour noise (keeps the robot's colours)
+  init: noise
+  retry_denoise: [0.9, 0.9]   # retries only change the seed
+
+# Z-Image has no reference image: {robot} is filled from the viewport (maker from the robot name, main colour
+# from the rendered robot pixels).
+template: >
+  A real full-color photograph of a {robot} industrial robot arm in {setting}. {mount}
+  {lighting}. {camera}. Realistic metal and painted surfaces, cables, natural shadows under the robot,
+  the whole scene is a real place, no rendering, no CGI.
+
+mount:
+  floor:
+    - The robot base is bolted directly to the factory floor.
+  plate:
+    - The robot base is bolted to a flat steel base plate on the floor.
+  pedestal:
+    - The robot stands on a box-shaped welded steel pedestal.
+  table:
+    - The robot is mounted on a steel workbench.

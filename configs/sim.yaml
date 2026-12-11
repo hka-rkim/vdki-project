@@ -7,17 +7,198 @@ image:                       # viewport resolution (FLUX output keeps this aspec
   width: 1024
   height: 768
 
-# name -> robot_descriptions module (MJCF). `uv run python -c "import robot_descriptions"` lists more.
+# RGB renderer. "classic": MuJoCo's OpenGL viewport look. "filament": MuJoCo's physically based renderer with
+# glossy paint, soft shadows, ambient occlusion and an industrial hall as environment light; gives FLUX a more
+# realistic start. Labels (mask, depth, keypoints) come from the classic renderer either way.
+render:
+  engine: filament
+  envs:                      # 26 visually curated Poly Haven indoor/industrial HDRIs (CC0), cached in ~/.cache/vdki/hdri/
+    - machine_shop_01
+    - machine_shop_02
+    - machine_shop_03
+    - industrial_workshop_foundry
+    - aerodynamics_workshop
+    - aircraft_workshop_01
+    - empty_workshop
+    - small_workshop
+    - university_workshop
+    - carpentry_shop_01
+    - empty_warehouse_01
+    - small_hangar_01
+    - small_hangar_02
+    - hangar_interior
+    - auto_service
+    - autoshop_01
+    - garage
+    - skylit_garage
+    - parking_garage
+    - old_depot
+    - old_bus_depot
+    - industrial_pipe_and_valve_01
+    - boiler_room
+    - peppermint_powerplant
+    - peppermint_powerplant_2
+    - vintage_measuring_lab
+  ibl_intensity: 7000        # environment light
+  key_intensity: 70000       # directional key light; the fill light gets fill_ratio of it
+  fill_ratio: 0.2
+  shadow_softness: 0.15      # light bulb radius -> penumbra width
+  roughness: 0.3             # robot paint
+
+# name -> robot. Either a source string or {source: ..., paint: [r, g, b]} (paint replaces the robot's main
+# colour, see vdki.sim.robots.repaint). Sources: a robot_descriptions MJCF module (`ur5e_mj_description`) or
+# `github:<owner>/<repo>/<path to xacro/urdf/mjcf>[?xacro_arg=value&...]` (cloned on first use into
+# ~/.cache/vdki/robots, see vdki.sim.urdf). Only descriptions with real CAD geometry, one per distinct geometry.
 robots:
-  ur5e: ur5e_mj_description
-  ur10e: ur10e_mj_description
+  # FANUC: official descriptions (FANUC-CORPORATION/fanuc_description, Apache-2.0), CAD meshes with paint
+  fanuc_lrmate200id: "github:FANUC-CORPORATION/fanuc_description/fanuc_lrmate_description/robot/lrmate200id.urdf.xacro"
+  fanuc_lrmate200id7l: "github:FANUC-CORPORATION/fanuc_description/fanuc_lrmate_description/robot/lrmate200id7l.urdf.xacro"
+  fanuc_crx10ia_l: "github:FANUC-CORPORATION/fanuc_description/fanuc_crx_description/robot/crx10ia_l.urdf.xacro"
+  fanuc_cr50f: "github:FANUC-CORPORATION/fanuc_description/fanuc_cr_description/robot/cr_50f_16b.urdf.xacro"
+  fanuc_m10id_12: "github:FANUC-CORPORATION/fanuc_description/fanuc_m10_description/robot/m10_12_14d.urdf.xacro"
+  fanuc_m20id_25: "github:FANUC-CORPORATION/fanuc_description/fanuc_m20_description/robot/m20_25_18d.urdf.xacro"
+  fanuc_m710ic_50: "github:FANUC-CORPORATION/fanuc_description/fanuc_m710_description/robot/m710ic_50.urdf.xacro"
+  fanuc_m710id_70: "github:FANUC-CORPORATION/fanuc_description/fanuc_m710_description/robot/m710id_70.urdf.xacro"
+  fanuc_m800_60: "github:FANUC-CORPORATION/fanuc_description/fanuc_m800_description/robot/m800_60_20b.urdf.xacro"
+  fanuc_m810_190: "github:FANUC-CORPORATION/fanuc_description/fanuc_m810_description/robot/m810_190_20b.urdf.xacro"
+  fanuc_r1000ia_80f: "github:FANUC-CORPORATION/fanuc_description/fanuc_r1000ia_description/robot/r1000ia_80f.urdf.xacro"
+  fanuc_r2000ic_165f: "github:FANUC-CORPORATION/fanuc_description/fanuc_r2000_description/robot/r2000ic_165f.urdf.xacro"
+  fanuc_r2000id_210fh: "github:FANUC-CORPORATION/fanuc_description/fanuc_r2000_description/robot/r2000id_210fh.urdf.xacro"
+  # KUKA: official descriptions (kroshu/kuka_robot_descriptions, maintained by KUKA staff, Apache-2.0).
+  # Their paint is missing (plain STL) or off (dark red), so arms get KUKA orange and fixed base_link gets KUKA dark anthracite.
+  kuka_kr4_r600: {source: "github:kroshu/kuka_robot_descriptions/kuka_agilus_support/urdf/kr4_r600.urdf.xacro", paint: [0.97, 0.42, 0.0], base_paint: [0.16, 0.17, 0.19]}
+  kuka_kr6_r900_sixx: {source: "github:kroshu/kuka_robot_descriptions/kuka_agilus_support/urdf/kr6_r900_sixx.urdf.xacro", paint: [0.97, 0.42, 0.0], base_paint: [0.16, 0.17, 0.19]}
+  kuka_kr10_r1100_2: {source: "github:kroshu/kuka_robot_descriptions/kuka_agilus_support/urdf/kr10_r1100_2.urdf.xacro", paint: [0.97, 0.42, 0.0], base_paint: [0.16, 0.17, 0.19]}
+  kuka_kr16_r1100_3: {source: "github:kroshu/kuka_robot_descriptions/kuka_agilus_support/urdf/kr16_r1100_3.urdf.xacro", paint: [0.97, 0.42, 0.0], base_paint: [0.16, 0.17, 0.19]}
+  kuka_kr8_r2100_2_arc: {source: "github:kroshu/kuka_robot_descriptions/kuka_cybertech_support/urdf/kr8_r2100_2_arc_hw.urdf.xacro", paint: [0.97, 0.42, 0.0], base_paint: [0.16, 0.17, 0.19]}
+  kuka_kr16_r2010_2: {source: "github:kroshu/kuka_robot_descriptions/kuka_cybertech_support/urdf/kr16_r2010_2.urdf.xacro", paint: [0.97, 0.42, 0.0], base_paint: [0.16, 0.17, 0.19]}
+  kuka_kr35_r1840_3: {source: "github:kroshu/kuka_robot_descriptions/kuka_cybertech_support/urdf/kr35_r1840_3.urdf.xacro", paint: [0.97, 0.42, 0.0], base_paint: [0.16, 0.17, 0.19]}
+  kuka_kr50_r2500: {source: "github:kroshu/kuka_robot_descriptions/kuka_iontec_support/urdf/kr50_r2500.urdf.xacro", paint: [0.97, 0.42, 0.0], base_paint: [0.16, 0.17, 0.19]}
+  kuka_kr120_r2700_2: {source: "github:kroshu/kuka_robot_descriptions/kuka_quantec_support/urdf/kr120_r2700_2.urdf.xacro", paint: [0.97, 0.42, 0.0], base_paint: [0.16, 0.17, 0.19]}
+  kuka_kr210_r2700_2: {source: "github:kroshu/kuka_robot_descriptions/kuka_quantec_support/urdf/kr210_r2700_2.urdf.xacro", paint: [0.97, 0.42, 0.0], base_paint: [0.16, 0.17, 0.19]}
+  kuka_kr360_r2830: {source: "github:kroshu/kuka_robot_descriptions/kuka_fortec_support/urdf/kr360_r2830.urdf.xacro", paint: [0.97, 0.42, 0.0], base_paint: [0.16, 0.17, 0.19]}
+  kuka_kr560_r3100_2: {source: "github:kroshu/kuka_robot_descriptions/kuka_fortec_support/urdf/kr560_r3100_2.urdf.xacro", paint: [0.97, 0.42, 0.0], base_paint: [0.16, 0.17, 0.19]}
+  # ABB: no official ROS files; ROS-Industrial (ros-industrial/abb, Apache-2.0) with ABB's coloured COLLADA meshes.
+  # IRB 2600 left out (wrong link_6 mesh in the repo, also withdrawn by Global Robot Index).
+  abb_irb120: "github:ros-industrial/abb/abb_irb120_support/urdf/irb120_3_58.xacro"
+  abb_irb1200: "github:ros-industrial/abb/abb_irb1200_support/urdf/irb1200_5_90.xacro"
+  abb_irb1600: "github:ros-industrial/abb/abb_irb1600_support/urdf/irb1600_6_12.xacro"
+  abb_irb2400: "github:ros-industrial/abb/abb_irb2400_support/urdf/irb2400.xacro"
+  abb_irb4600: "github:ros-industrial/abb/abb_irb4600_support/urdf/irb4600_60_205.xacro"
+  abb_irb6640: "github:ros-industrial/abb/abb_irb6640_support/urdf/irb6640_185_280.xacro"
+  abb_irb6700: "github:ros-industrial/abb/abb_irb6700_support/urdf/irb6700_235_265.xacro"
+  abb_irb7600: "github:ros-industrial/abb/abb_irb7600_support/urdf/irb7600_150_350.xacro"
+  abb_crb15000: "github:ros-industrial/abb/abb_crb15000_support/urdf/crb15000_5_95.xacro"
+  # Yaskawa: official (Yaskawa-Global/motoman_ros2_support_packages, BSD-3). Most visual STLs carry a
+  # placeholder blue, repainted in Yaskawa blue.
+  yaskawa_gp7: {source: "github:Yaskawa-Global/motoman_ros2_support_packages/motoman_gp7_support/urdf/gp7.xacro", paint: [0.0, 0.33, 0.62]}
+  yaskawa_gp12: {source: "github:Yaskawa-Global/motoman_ros2_support_packages/motoman_gp12_support/urdf/gp12.xacro", paint: [0.0, 0.33, 0.62]}
+  yaskawa_gp25: "github:Yaskawa-Global/motoman_ros2_support_packages/motoman_gp25_support/urdf/gp25.xacro"
+  yaskawa_gp50: {source: "github:Yaskawa-Global/motoman_ros2_support_packages/motoman_gp50_support/urdf/gp50.xacro", paint: [0.0, 0.33, 0.62]}
+  yaskawa_gp88: {source: "github:Yaskawa-Global/motoman_ros2_support_packages/motoman_gp88_support/urdf/gp88.xacro", paint: [0.0, 0.33, 0.62]}
+  yaskawa_gp180: {source: "github:Yaskawa-Global/motoman_ros2_support_packages/motoman_gp180_support/urdf/gp180.xacro", paint: [0.0, 0.33, 0.62]}
+  yaskawa_gp225: "github:Yaskawa-Global/motoman_ros2_support_packages/motoman_gp225_support/urdf/gp225.xacro"
+  yaskawa_ar2010: {source: "github:Yaskawa-Global/motoman_ros2_support_packages/motoman_ar2010_support/urdf/ar2010.xacro", paint: [0.0, 0.33, 0.62]}
+  # Comau: official (Comau/COMAU-ROS2-DRIVER, MIT / BSD-2)
+  comau_nj60: "github:Comau/COMAU-ROS2-DRIVER/comau_ros2_client/comau_description/nj60_description/robots/nj60_robot.urdf.xacro"
+  comau_nj130: "github:Comau/COMAU-ROS2-DRIVER/comau_ros2_client/comau_description/nj130-26_description/robots/nj130-26_robot.urdf.xacro"
+  comau_nj220: "github:Comau/COMAU-ROS2-DRIVER/comau_ros2_client/comau_description/nj220_description/robots/nj220_robot.urdf.xacro"
+  comau_nj4_110: "github:Comau/COMAU-ROS2-DRIVER/comau_ros2_client/comau_description/nj4-110_description/robots/nj4-110_robot.urdf.xacro"
+  comau_racer3: "github:Comau/COMAU-ROS2-DRIVER/comau_ros2_client/comau_description/racer3_0_63_description/robots/racer3_0_63_robot.urdf.xacro"
+  comau_racer7: "github:Comau/COMAU-ROS2-DRIVER/comau_ros2_client/comau_description/racer7-14_description/robots/racer7-14_robot.urdf.xacro"
+  # Staubli: ROS-Industrial community descriptions (Apache-2.0)
+  staubli_tx2_60: "github:ros-industrial/staubli_experimental/staubli_tx2_60_support/urdf/tx2_60.xacro"
+  staubli_tx2_90: "github:ros-industrial/staubli_experimental/staubli_tx2_90_support/urdf/tx2_90.xacro"
+  staubli_rx160: "github:ros-industrial/staubli/staubli_rx160_support/urdf/rx160.xacro"
+  # Universal Robots: official (UniversalRobots/Universal_Robots_ROS2_Description, BSD-3 for these models)
+  ur3e: "github:UniversalRobots/Universal_Robots_ROS2_Description/urdf/ur.urdf.xacro?name=ur&ur_type=ur3e"
+  ur5e: "github:UniversalRobots/Universal_Robots_ROS2_Description/urdf/ur.urdf.xacro?name=ur&ur_type=ur5e"
+  ur10e: "github:UniversalRobots/Universal_Robots_ROS2_Description/urdf/ur.urdf.xacro?name=ur&ur_type=ur10e"
+  ur16e: "github:UniversalRobots/Universal_Robots_ROS2_Description/urdf/ur.urdf.xacro?name=ur&ur_type=ur16e"
 
-joint_margin: 0.05           # stay this fraction of the range away from joint limits
+  # SimReady USD assets on Hugging Face (NVIDIA SimReady Central; vdki.sim.usd)
+  fanuc_er4ia: "hf:nvidia/isaacsim-assets/fanuc_er4ia/er4ia.usda"
+  fanuc_lrmate25_19a: "hf:nvidia/isaacsim-assets/fanuc_lrmate25_19a/lrmate25-19a.usda"
+  fanuc_m950_500f28a: "hf:nvidia/isaacsim-assets/fanuc_m950_500f28a/m950_500f28a.usda"
+  fanuc_m1000_1000f_33a: "hf:nvidia/isaacsim-assets/fanuc_m_1000_1000f_33a/m-1000_1000f-33a.usda"
+  yaskawa_nex4: "hf:nvidia/isaacsim-assets/yaskawa_motoman_next_nex4/NEX4.usda"
+  yaskawa_nex20: "hf:nvidia/isaacsim-assets/yaskawa_motoman_next_nex20/NEX20.usda"
+  yaskawa_nhc12: "hf:nvidia/isaacsim-assets/yaskawa_motoman_next_nhc12/NHC12.usda"
+  comau_s18_17: "hf:Comau/S18-17/S18-17/simready_usd/S18-17.usda"
+  comau_n220_27: "hf:Comau/N220-27/N-220-27/simready_usd/n-220-27.usd"
+  mecademic_meca500: "hf:nvidia/isaacsim-assets/mecademic_meca500/meca500.usda"
+  addverb_syncro5: "hf:nvidia/isaacsim-assets/addverb_syncro5/Syncro5.usda"
+  addverb_syncro10: "hf:nvidia/isaacsim-assets/addverb_syncro10/Syncro10.usda"
+  standardbots_thor: {source: "hf:standardbots/simready-thor/standardbots_thor/thor/standardbots_thor.usd", paint: [0.16, 0.17, 0.19]}
+  standardbots_core: "hf:standardbots/simready-core/standardbots_core/core/standardbots_core.usd"
+  standardbots_spark: {source: "hf:standardbots/simready-spark/standardbots_spark/spark/standardbots_spark.usd", paint: [0.16, 0.17, 0.19]}
+  # 7-axis cobots (SimReady USD; semantic keypoints map J2->shoulder, J4->elbow, J6->wrist, J7->flange_tip)
+  franka_panda: {source: "hf:nvidia/isaacsim-assets/frankarobotics_frankapanda_franka/franka.usda", builtin_tool: true}
+  kuka_lbr_iiwa: "hf:nvidia/isaacsim-assets/kuka_lbr_iiwa_kuka/kuka.usda"
 
-camera:                      # free camera around the robot
+joints:
+  margin: 0.05               # stay this fraction of the range away from joint limits
+  max_abs: 3.1416            # clip all joint ranges to +-180 deg (more looks the same in the image)
+  typical_fraction: 0.8      # rest: uniform over the whole (clipped) range
+  typical:
+    central: 0.7             # J2, J3, J5 from the middle 70 % of their range
+    wrist_roll: 1.5708       # J4, J6 within +-90 deg
+  min_tool_height: 0.0       # reject poses with the tool below the robot base origin (m)
+
+mount:                       # what the robot stands on; modelled in MuJoCo (vdki.sim.sampling.sample_mount)
+  small_weights: {table: 0.50, pedestal_round: 0.20, pedestal: 0.15, plate: 0.15}
+  big_weights: {pedestal_round: 0.45, pedestal: 0.30, plate: 0.25}
+  colours:                   # rgb, steel / dark painted / black / light grey / blue painted
+    - [0.55, 0.57, 0.60]
+    - [0.30, 0.30, 0.32]
+    - [0.16, 0.17, 0.19]
+    - [0.76, 0.77, 0.75]
+    - [0.18, 0.28, 0.45]
+  plate: {height: [0.02, 0.06], scale: [1.2, 1.8]}         # scale = multiple of the base half width
+  pedestal: {height: [0.35, 0.95], scale: [1.05, 1.45]}    # stepped rectangular steel riser
+  pedestal_round: {height: [0.35, 0.95], scale: [1.05, 1.35]}  # stepped cylindrical steel pedestal w/ flange rings
+  table: {max_reach: 1.4, height: [0.75, 0.95], thickness: 0.05, half_x: [0.45, 0.85], half_y: [0.35, 0.65]}
+
+tool:                        # real SimReady CAD grippers + optional procedural tools (vdki.sim.sampling.sample_tool)
+  small_max_reach: 1.4
+  cad:
+    robotiq_2f_85: "hf:nvidia/isaacsim-assets/robotiq_2f_85/2F_85.usda"
+    robotiq_hand_e: "hf:Robotiq-Official/simready-assets/Robotiq_Hand_E/simready_usd/Robotiq_Hand_E.usda"
+    robotiq_hand_e_c10: "hf:Robotiq-Official/simready-assets/Robotiq_Hand_E_C10/simready_usd/Robotiq_Hand_E_C10.usda"
+    onrobot_rg2: "hf:onrobot/simready-grippers/onrobot_rg2/simready_usd/onrobot_rg2.usda"
+    onrobot_2fg14: "hf:onrobot/simready-grippers/onrobot_2fg14/simready_usd/onrobot_2fg14.usda"
+    schunk_egu_50: "hf:nvidia/isaacsim-assets/schunk_egu_50_schunk_egu_50/schunk_egu_50.usda"
+  small_weights:
+    none: 0.32
+    robotiq_2f_85: 0.16
+    robotiq_hand_e: 0.13
+    robotiq_hand_e_c10: 0.11
+    onrobot_rg2: 0.15
+    onrobot_2fg14: 0.13
+  big_weights:
+    none: 0.28
+    schunk_egu_50: 0.18
+    robotiq_2f_85: 0.12
+    robotiq_hand_e_c10: 0.12
+    onrobot_2fg14: 0.12
+    welding_spindle: 0.11
+    suction_spider: 0.07
+  colours:
+    - [0.18, 0.20, 0.23]
+    - [0.28, 0.30, 0.33]
+    - [0.12, 0.12, 0.14]
+    - [0.16, 0.26, 0.42]
+
+camera:                      # free camera around the robot (vdki.sim.sampling.sample_camera)
   azimuth: [0, 360]          # degrees
-  elevation: [-45, -5]       # degrees, negative = looking down
-  distance: [1.3, 2.2]       # multiples of the robot's current size
+  eye_fraction: 0.75         # camera held at eye/tripod height above the floor ...
+  eye_height: [1.0, 2.0]     # ... metres -> matches real tripod/human photos & panorama eye height
+  min_eye_height: 0.8        # never let the camera drop below waist/tripod height (prevents floating mounts)
+  elevation: [-22, 4]        # otherwise this elevation (deg, negative = from above, positive = from below)
+  elevation_clip: [-25, 6]   # keeps the horizon in frame so FLUX & panorama compositing match room perspective
+  horizon_in_frame: true     # cap downward tilt at -0.42 * fovy so the horizon never leaves the top of the frame
+  fovy: [35, 70]             # vertical field of view (deg): tele ... wide angle; distance scales with it
+  distance: [1.3, 2.2]       # multiples of the robot's current size (at 45 deg fovy)
   lookat_jitter: 0.1         # fraction of the robot's size
 
 checks:                      # reject views where the robot is too small/large or cut off
