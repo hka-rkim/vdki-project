@@ -12,7 +12,7 @@ from omegaconf import DictConfig, OmegaConf
 from torch.utils.data import DataLoader
 
 from vdki.learning.training.config import TrainingConfig
-from vdki.learning.training.data import load_samples, read_splits
+from vdki.learning.training.data import AugmentedImageDataset, load_samples, read_splits
 from vdki.learning.training.module import PoseClassifier
 
 
@@ -28,9 +28,10 @@ def main(cfg: DictConfig) -> None:
     loaders = {}
     for split, samples in splits.items():
         print(f"Loading {len(samples)} {split} samples", flush=True)
-        loaders[split] = DataLoader(
-            load_samples(samples, config), batch_size=config.batch_size, shuffle=split == "train"
-        )
+        base = load_samples(samples, config)
+        use_augment = split == "train" and config.dataset.augment and config.model.name != "keypoint_mlp"
+        data_split = AugmentedImageDataset(base, config.dataset.size) if use_augment else base
+        loaders[split] = DataLoader(data_split, batch_size=config.batch_size, shuffle=split == "train")
     csv = CSVLogger(str(output), name="csv", version="")
     loggers: list[Logger] = [csv]
     if config.tracking != "disabled":

@@ -22,6 +22,6 @@ def build_model(config: ModelConfig, *, initialize: bool = True) -> TwoHeadModel
         case "dinov2":
             from .dinov2 import dinov2_classifier
 
-            return dinov2_classifier(config.dropout, pretrained)
+            return dinov2_classifier(config.dropout, pretrained, unfreeze_blocks=config.unfreeze_blocks)
         case _:
             raise ValueError(f"Unknown model: {config.name}")
