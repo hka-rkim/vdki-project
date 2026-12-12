@@ -9,6 +9,7 @@ seed: 42
 batch_size: 32
 epochs: 50
 patience: 8
+label_smoothing: 0.0
 tracking: online
 entity: hka-rkim
 project: vdki-project

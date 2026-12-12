@@ -1,3 +1,4 @@
 run: run_01_composite
 size: 160
 margin: 0.1
+augment: false

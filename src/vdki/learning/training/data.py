@@ -9,12 +9,21 @@ import numpy as np
 import torch
 from PIL import Image
 from torch import Tensor
-from torch.utils.data import TensorDataset
+from torch.utils.data import Dataset, TensorDataset
+from torchvision.transforms import v2
 
 from vdki import dataset
 from vdki.dataset.labels import ID_TO_LABEL, SEMANTIC_KEYPOINTS
 
 from .config import DatasetConfig, TrainingConfig
+
+AUGMENT_FLIP_PROB = 0.5
+AUGMENT_CROP_SCALE = (0.8, 1.0)
+AUGMENT_CROP_RATIO = (0.9, 1.1)
+AUGMENT_COLOR_JITTER = 0.25
+AUGMENT_HUE_JITTER = 0.05
+AUGMENT_ERASE_PROB = 0.15
+AUGMENT_ERASE_SCALE = (0.02, 0.1)
 
 
 @dataclass(frozen=True)
@@ -81,3 +90,29 @@ def load_samples(samples: list[Sample], config: TrainingConfig) -> TensorDataset
     )
     labels = torch.tensor([(sample.elbow, sample.wrist) for sample in samples])
     return TensorDataset(inputs, labels)
+
+
+class AugmentedImageDataset(Dataset[tuple[Tensor, Tensor]]):
+    """Apply label-preserving image augmentations on preloaded uint8 crops."""
+
+    def __init__(self, base: TensorDataset, size: int) -> None:
+        self.images, self.labels = base.tensors
+        self.transform = v2.Compose(
+            [
+                v2.RandomHorizontalFlip(p=AUGMENT_FLIP_PROB),
+                v2.RandomResizedCrop(size, scale=AUGMENT_CROP_SCALE, ratio=AUGMENT_CROP_RATIO, antialias=True),
+                v2.ColorJitter(
+                    brightness=AUGMENT_COLOR_JITTER,
+                    contrast=AUGMENT_COLOR_JITTER,
+                    saturation=AUGMENT_COLOR_JITTER,
+                    hue=AUGMENT_HUE_JITTER,
+                ),
+                v2.RandomErasing(p=AUGMENT_ERASE_PROB, scale=AUGMENT_ERASE_SCALE),
+            ]
+        )
+
+    def __len__(self) -> int:
+        return len(self.labels)
+
+    def __getitem__(self, index: int) -> tuple[Tensor, Tensor]:
+        return self.transform(self.images[index]), self.labels[index]

@@ -23,7 +23,11 @@ class PoseClassifier(lightning.LightningModule):
     def _step(self, batch: tuple[Tensor, Tensor], stage: str) -> Tensor:
         inputs, labels = batch
         elbow, wrist = self(inputs)
-        loss = (cross_entropy(elbow, labels[:, 0]) + cross_entropy(wrist, labels[:, 1])) / 2
+        smoothing = self.config.label_smoothing if stage == "train" else 0.0
+        loss = (
+            cross_entropy(elbow, labels[:, 0], label_smoothing=smoothing)
+            + cross_entropy(wrist, labels[:, 1], label_smoothing=smoothing)
+        ) / 2
         elbow_ok = elbow.argmax(1) == labels[:, 0]
         wrist_ok = wrist.argmax(1) == labels[:, 1]
         self.log_dict(
@@ -48,10 +52,11 @@ class PoseClassifier(lightning.LightningModule):
     def configure_optimizers(self) -> torch.optim.AdamW:
         optimizer = self.config.optimizer
         if optimizer.head_lr is None:
-            return torch.optim.AdamW(self.parameters(), lr=optimizer.lr, weight_decay=optimizer.weight_decay)
+            params = [p for p in self.parameters() if p.requires_grad]
+            return torch.optim.AdamW(params, lr=optimizer.lr, weight_decay=optimizer.weight_decay)
         groups: list[dict[str, object]] = [
-            {"params": self.model.backbone.parameters()},
-            {"params": self.model.elbow_head.parameters(), "lr": optimizer.head_lr},
-            {"params": self.model.wrist_head.parameters(), "lr": optimizer.head_lr},
+            {"params": [p for p in self.model.backbone.parameters() if p.requires_grad]},
+            {"params": [p for p in self.model.elbow_head.parameters() if p.requires_grad], "lr": optimizer.head_lr},
+            {"params": [p for p in self.model.wrist_head.parameters() if p.requires_grad], "lr": optimizer.head_lr},
         ]
         return torch.optim.AdamW(groups, lr=optimizer.lr, weight_decay=optimizer.weight_decay)

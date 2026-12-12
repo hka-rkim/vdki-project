@@ -7,6 +7,7 @@ class ModelConfig:
     name: str = "baseline"
     channels: list[int] = field(default_factory=list)
     pretrained: bool = False
+    unfreeze_blocks: int | None = None
 
 
 @dataclass
@@ -14,6 +15,7 @@ class DatasetConfig:
     run: str
     size: int
     margin: float
+    augment: bool = False
 
 
 @dataclass
@@ -36,3 +38,4 @@ class TrainingConfig:
     project: str
     entity: str | None = None
     experiment_name: str = "01_baseline"
+    label_smoothing: float = 0.0
