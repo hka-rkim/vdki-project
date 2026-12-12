@@ -1,6 +1,6 @@
 """Step 2: turn the viewports of a run into realistic photos with ComfyUI / FLUX 3 Klein.
 
-    uv run --extra data-generation scripts/generate_photos.py --run run01 --prompts configs/prompts.yaml
+    uv run --extra data-generation scripts/generate_photos.py --run run_01 --prompts configs/prompts.yaml
 
 Uses a running ComfyUI server or starts (and afterwards stops) one from `comfy_dir`.
 Samples that already have a photo are skipped, so an interrupted run can simply be restarted.

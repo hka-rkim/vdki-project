@@ -25,3 +25,8 @@ lightning_logs/
 *.pth
 *.safetensors
 .env
+
+# Local experiments
+outputs/
+multirun/
+wandb/
