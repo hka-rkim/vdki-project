@@ -31,7 +31,11 @@ def main(cfg: DictConfig) -> None:
         print(f"Loading {len(samples)} {split} samples", flush=True)
         base = load_samples(samples, config)
         use_augment = split == "train" and config.dataset.augment and config.model.name != "keypoint_mlp"
-        data_split = AugmentedImageDataset(base, config.dataset.size) if use_augment else base
+        data_split = (
+            AugmentedImageDataset(base, config.dataset.size, flip_extra=config.model.name == "dinov2_keypoints")
+            if use_augment
+            else base
+        )
         loaders[split] = DataLoader(data_split, batch_size=config.batch_size, shuffle=split == "train")
     csv = CSVLogger(str(output), name="csv", version="")
     loggers: list[Logger] = [csv]

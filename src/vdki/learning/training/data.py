@@ -26,6 +26,10 @@ AUGMENT_ERASE_PROB = 0.15
 AUGMENT_ERASE_SCALE = (0.02, 0.1)
 
 
+ANGLE_KEYS = ("upper_pitch_deg", "forearm_pitch_deg", "flange_pitch_deg", "elbow_bend_deg", "wrist_bend_deg")
+ANGLE_SCALES = (90.0, 90.0, 90.0, 180.0, 180.0)
+
+
 @dataclass(frozen=True)
 class Sample:
     path: Path
@@ -33,6 +37,7 @@ class Sample:
     elbow: int
     wrist: int
     points: list[list[float]]
+    angles: tuple[float, ...] = ()
 
 
 def read_splits(run: str) -> dict[str, list[Sample]]:
@@ -52,7 +57,15 @@ def read_splits(run: str) -> dict[str, list[Sample]]:
             if "keypoints_px" in row and tuple(row["keypoint_names"]) != SEMANTIC_KEYPOINTS:
                 raise ValueError(f"Unexpected keypoint order for {row['id']}")
             path = dataset.photo_dir(run) / Path(row["image_path"]).name
-            splits[split].append(Sample(path, tuple(row["bbox_xyxy"]), elbow, wrist, row.get("keypoints_px", [])))
+            raw_angles = row.get("angles")
+            angles = (
+                tuple(float(raw_angles[key]) / scale for key, scale in zip(ANGLE_KEYS, ANGLE_SCALES, strict=True))
+                if isinstance(raw_angles, dict)
+                else ()
+            )
+            splits[split].append(
+                Sample(path, tuple(row["bbox_xyxy"]), elbow, wrist, row.get("keypoints_px", []), angles)
+            )
     return splits
 
 
@@ -84,22 +97,41 @@ def normalized_keypoints(samples: list[Sample]) -> Tensor:
     return ((points - points.mean(dim=1, keepdim=True)) / span[:, None, None]).flatten(1)
 
 
+def normalized_angles(samples: list[Sample]) -> Tensor:
+    """Return normalized 3D pitch and bend angles in [-1, 1] / [0, 1]."""
+    angles = torch.tensor([sample.angles for sample in samples], dtype=torch.float32)
+    if angles.shape[1:] != (len(ANGLE_KEYS),) or not torch.isfinite(angles).all():
+        raise ValueError("Expected five finite normalized 3D angles per sample")
+    return angles
+
+
 def load_samples(samples: list[Sample], config: TrainingConfig) -> TensorDataset:
-    inputs = (
-        normalized_keypoints(samples) if config.model.name == "keypoint_mlp" else load_crops(samples, config.dataset)
-    )
     labels = torch.tensor([(sample.elbow, sample.wrist) for sample in samples])
-    return TensorDataset(inputs, labels)
+    if config.model.name == "keypoint_mlp":
+        return TensorDataset(normalized_keypoints(samples), labels)
+    images = load_crops(samples, config.dataset)
+    if config.model.name == "dinov2_keypoints":
+        return TensorDataset(images, normalized_keypoints(samples), labels)
+    if config.angle_loss_weight > 0:
+        return TensorDataset(images, normalized_angles(samples), labels)
+    return TensorDataset(images, labels)
 
 
-class AugmentedImageDataset(Dataset[tuple[Tensor, Tensor]]):
+class AugmentedImageDataset(Dataset[tuple[Tensor, ...]]):
     """Apply label-preserving image augmentations on preloaded uint8 crops."""
 
-    def __init__(self, base: TensorDataset, size: int) -> None:
-        self.images, self.labels = base.tensors
+    def __init__(self, base: TensorDataset, size: int, *, flip_extra: bool = False) -> None:
+        self.extra: Tensor | None
+        self.flip_extra = flip_extra
+        match base.tensors:
+            case (images, extra, labels):
+                self.images, self.extra, self.labels = images, extra, labels
+            case (images, labels):
+                self.images, self.extra, self.labels = images, None, labels
+            case _:
+                raise ValueError(f"Expected 2 or 3 tensors in dataset, got {len(base.tensors)}")
         self.transform = v2.Compose(
             [
-                v2.RandomHorizontalFlip(p=AUGMENT_FLIP_PROB),
                 v2.RandomResizedCrop(size, scale=AUGMENT_CROP_SCALE, ratio=AUGMENT_CROP_RATIO, antialias=True),
                 v2.ColorJitter(
                     brightness=AUGMENT_COLOR_JITTER,
@@ -114,5 +146,15 @@ class AugmentedImageDataset(Dataset[tuple[Tensor, Tensor]]):
     def __len__(self) -> int:
         return len(self.labels)
 
-    def __getitem__(self, index: int) -> tuple[Tensor, Tensor]:
-        return self.transform(self.images[index]), self.labels[index]
+    def __getitem__(self, index: int) -> tuple[Tensor, ...]:
+        image = self.images[index]
+        flip = bool(torch.rand(1).item() < AUGMENT_FLIP_PROB)
+        if flip:
+            image = v2.functional.horizontal_flip(image)
+        image = self.transform(image)
+        if self.extra is None:
+            return image, self.labels[index]
+        extra = self.extra[index].clone()
+        if flip and self.flip_extra:
+            extra[0::2] = -extra[0::2]
+        return image, extra, self.labels[index]

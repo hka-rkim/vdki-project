@@ -13,6 +13,7 @@ from torchmetrics.functional.classification import multiclass_confusion_matrix
 
 from vdki.dataset.labels import ID_TO_LABEL
 
+from .models.dinov2_keypoints import DinoKeypointModel
 from .training.config import TrainingConfig
 from .training.data import load_samples, read_splits
 from .training.module import PoseClassifier
@@ -48,10 +49,16 @@ def validate_checkpoint(run: Path) -> tuple[Tensor, Tensor]:
     predictions = []
     mixed = device.type == "cuda" and torch.cuda.is_bf16_supported()
     with torch.autocast(device.type, dtype=torch.bfloat16, enabled=mixed):
-        for inputs, _ in DataLoader(data, batch_size=config.batch_size):
-            elbow, wrist = model(inputs.to(device))
+        for batch in DataLoader(data, batch_size=config.batch_size):
+            match batch:
+                case (images, keypoints, _) if isinstance(model.model, DinoKeypointModel):
+                    elbow, wrist = model(images.to(device), keypoints.to(device))
+                case (inputs, *_):
+                    elbow, wrist = model(inputs.to(device))
+                case _:
+                    raise ValueError(f"Expected non-empty batch, got {len(batch)}")
             predictions.append(torch.stack([elbow.argmax(1), wrist.argmax(1)], dim=1).cpu())
-    return data.tensors[1], torch.cat(predictions)
+    return data.tensors[-1], torch.cat(predictions)
 
 
 def plot_confusion_matrices(labels: Tensor, predictions: Tensor) -> Figure:
