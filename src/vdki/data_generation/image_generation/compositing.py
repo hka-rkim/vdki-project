@@ -100,6 +100,33 @@ def sample_flat_background(bg_paths: list[Path], size: tuple[int, int], rng: np.
     return crop.astype(np.uint8, copy=False)
 
 
+@dataclass(frozen=True)
+class BackgroundPool:
+    """Choose a flat photo, the original lighting environment or a random panorama."""
+
+    panoramas: list[Path]
+    flat_photos: list[Path]
+    flat_prob: float
+    match_env_prob: float
+
+    def sample(
+        self, camera: Camera, environment: str | None, rng: np.random.Generator
+    ) -> tuple[NDArray[np.uint8], dict[str, str | float]]:
+        if self.flat_photos and rng.random() < self.flat_prob:
+            width, height = camera["image_size"]
+            return sample_flat_background(self.flat_photos, (width, height), rng), {"type": "flat_2d"}
+
+        match = next((path for path in self.panoramas if path.stem == environment), None)
+        if match is not None and rng.random() < self.match_env_prob:
+            path = match
+            yaw = 0.0
+        else:
+            path = self.panoramas[int(rng.integers(len(self.panoramas)))]
+            yaw = float(rng.uniform(0.0, 360.0))
+        background = project_panorama(load_panorama(str(path)), camera, yaw_offset_deg=yaw)
+        return background, {"type": "panorama", "env": path.stem, "yaw_deg": round(yaw, 1)}
+
+
 def extract_floor_shadow(
     vp_rgb: NDArray[np.uint8],
     keep: NDArray[np.bool_],

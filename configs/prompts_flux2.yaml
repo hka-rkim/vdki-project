@@ -1,6 +1,6 @@
 # Step 2, variant C: FLUX.2 Klein 9B (distilled, fp8) instead of FLUX 3 Klein, otherwise like A3
 # (differential diffusion with three levels, same prompts). Realism comparison.
-#   uv run scripts/generate_photos.py --run <run> --prompts configs/prompts_flux2.yaml --photos <run>_C
+#   uv run --extra data-generation vdki-generate-photos --run <run> --prompts configs/prompts_flux2.yaml --photos <run>_C
 # Model (gated, FLUX non-commercial licence): black-forest-labs/FLUX.2-klein-9b-fp8 -> models/diffusion_models,
 # text encoder Comfy-Org/Flux-2-Klein-9B qwen_3_8b_fp8mixed -> models/text_encoders.
 extends: prompts_a3.yaml

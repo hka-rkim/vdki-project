@@ -3,7 +3,7 @@
 ## Scope
 
 - Update your base, check Git status and work on a feature branch. Preserve unrelated edits.
-- Keep one goal per pull request. Describe the affected areas and how to verify the result.
+- Describe the affected areas and how to verify the result.
 - Use uv for dependencies. Commit changes to pyproject.toml and uv.lock together.
 - Write identifiers, comments and docstrings in English. Type all functions.
 - Aim for about 300 lines per file. Split by responsibility and group related options in typed configs.
@@ -26,7 +26,7 @@
 ```sh
 uv run ruff format --check .
 uv run ruff check .
-uv run mypy src scripts
+uv run mypy src
 uv run lint-imports
 ```
 

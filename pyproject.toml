@@ -20,6 +20,16 @@ dependencies = [
 [project.scripts]
 vdki-train = "vdki.learning.cli.train:main"
 vdki-export-manifest = "vdki.dataset.cli.export_manifest:main"
+vdki-render-viewports = "vdki.data_generation.cli.render_viewports:main"
+vdki-composite-photos = "vdki.data_generation.cli.composite_photos:main"
+vdki-generate-photos = "vdki.data_generation.cli.generate_photos:main"
+vdki-check-photos = "vdki.data_generation.cli.check_photos:main"
+vdki-bench-edit = "vdki.data_generation.cli.bench_edit:main"
+vdki-bench-geometry-lock = "vdki.data_generation.cli.bench_geometry_lock:main"
+vdki-compare-variants = "vdki.data_generation.cli.compare_variants:main"
+vdki-make-grid = "vdki.data_generation.cli.make_grid:main"
+vdki-review-sheet = "vdki.data_generation.cli.review_sheet:main"
+vdki-visualize-geometry-lock = "vdki.data_generation.cli.visualize_geometry_lock:main"
 
 [project.optional-dependencies]
 data-generation = [
@@ -124,7 +134,7 @@ name = "Simulation and image generation can share environment assets"
 type = "layers"
 containers = ["vdki.data_generation"]
 exhaustive = true
-layers = ["simulation | image_generation", "environment"]
+layers = ["cli", "simulation | image_generation", "environment"]
 
 [[tool.importlinter.contracts]]
 name = "Keep simulation and image generation runtimes out of the dataset"

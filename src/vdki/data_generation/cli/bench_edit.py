@@ -1,6 +1,6 @@
 """Benchmark FLUX 3 Klein image edit across models, step counts and sizes (same seed + prompt).
 
-    uv run --extra data-generation scripts/tools/bench_edit.py data/viewports/arm.png --steps 4 8 16 --sizes 1.0:1.0
+    uv run --extra data-generation vdki-bench-edit data/viewports/arm.png --steps 4 8 16 --sizes 1.0:1.0
 
 Each model gets one untimed warm-up run (model loading). Needs a running ComfyUI server
 (started automatically if none is running).

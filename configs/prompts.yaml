@@ -1,4 +1,4 @@
-# Step 2: viewport -> photo (scripts/generate_photos.py)
+# Step 2: viewport -> photo (vdki-generate-photos)
 
 comfy_dir: ~/ComfyUI
 address: 127.0.0.1:8188
@@ -12,7 +12,7 @@ generation:
   # img2img: start from the encoded viewport instead of pure noise. 1.0 lets FLUX re-frame the image (robot
   # enlarged/shifted -> wrong labels in ~60 % of the photos); 0.8 keeps the composition and still looks real.
   denoise: 0.8
-  retry_denoise: [0.75, 0.7]  # for photos rejected by check_photos.py (generate_photos.py --redo-rejected)
+  retry_denoise: [0.75, 0.7]  # for photos rejected by vdki-check-photos (vdki-generate-photos --redo-rejected)
   # img2img start image: "viewport" (as is) or "noise" (robot + mount from the viewport, background replaced by
   # colour noise -- otherwise the grey viewport floor partly survives low denoise values)
   init: noise

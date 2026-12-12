@@ -1,8 +1,8 @@
 """Review sheet of a run: per sample the viewport and the FLUX photo with the MuJoCo robot outline (green) and
 keypoints drawn on top, to check by eye that FLUX kept pose and framing (outline and keypoints must still sit
-on the robot in the photo). With a check_photos.py result the frame is green (ok) or red (rejected).
+on the robot in the photo). With a vdki-check-photos result the frame is green (ok) or red (rejected).
 
-    uv run --extra data-generation scripts/tools/review_sheet.py --run pilot01 --out data/previews/pilot01_review.png
+    uv run --extra data-generation vdki-review-sheet --run pilot01 --out data/previews/pilot01_review.png
 """
 
 import argparse
