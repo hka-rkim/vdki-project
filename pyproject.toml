@@ -19,6 +19,7 @@ dependencies = [
 
 [project.scripts]
 vdki-train = "vdki.learning.cli.train:main"
+vdki-export-manifest = "vdki.dataset.cli.export_manifest:main"
 
 [project.optional-dependencies]
 data-generation = [

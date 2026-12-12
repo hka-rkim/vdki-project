@@ -11,9 +11,9 @@ Für Notebooks nutze `uv run marimo edit notebooks`.
 | Ordner | Inhalt |
 | --- | --- |
 | [`src/vdki/data_generation/`](src/vdki/data_generation/README.md) | Optionale Datengenerierung und Qualitätsprüfung |
-| `src/vdki/dataset/` | Dateipfade, Metadaten, Pose-Labels und Roboter-Splits |
+| `src/vdki/dataset/` | Dateipfade, Metadaten, Pose-Labels, Roboter-Splits und Manifestexport |
 | `src/vdki/learning/` | Modelle, Training und Auswertung |
-| `scripts/` | Datengenerierung, Diagnosewerkzeuge und Manifestexport |
+| `scripts/` | Datengenerierung und Diagnosewerkzeuge |
 | `configs/` | YAML-Dateien für Datengenerierung, Training und Sweeps |
 | `data/` | Lokale Daten, von Git ignoriert |
 

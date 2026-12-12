@@ -13,10 +13,12 @@ Beim ersten Lauf werden Modelle und Hintergrundbilder heruntergeladen und unter
 ```sh
 uv run --extra data-generation scripts/render_viewports.py --run demo --robots ur5e --per-robot 2
 uv run --extra data-generation scripts/composite_photos.py --run demo --out demo_comp
-uv run scripts/export_manifest.py --run demo --photos demo_comp
+uv run vdki-export-manifest --run demo --photos demo_comp
 ```
 
 Die Bilder und das Manifest liegen in `data/photos/demo_comp/`.
+Der [Manifestexport](../dataset/cli/export_manifest.py) gehört zum Dataset-Paket.
+Mit `uv run vdki-export-manifest --help` siehst du die Optionen für Filter und Roboter-Splits.
 Der kleine Lauf dient zur Vorschau. Für getrennte Trainings-, Validierungs- und Testdaten
 brauchst du mehrere Robotermodelle.
 
