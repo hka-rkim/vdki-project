@@ -1,10 +1,10 @@
 """Side-by-side comparison of photo variants of one viewport run (different generation settings / backends).
 
-    uv run --extra data-generation scripts/tools/compare_variants.py --run pilot02 --photos pilot02_A pilot02_B \
+    uv run --extra data-generation vdki-compare-variants --run pilot02 --photos pilot02_A pilot02_B \
         --out data/previews/compare.png [--ids 000001,000019]
 
 Per sample one row: viewport, then each variant with the MuJoCo robot outline (green) and its check result
-(frame green = ok, red = rejected; from scripts/check_photos.py). Also prints the ok rate per variant.
+(frame green = ok, red = rejected; from vdki-check-photos). Also prints the ok rate per variant.
 """
 
 import argparse

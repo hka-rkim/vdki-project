@@ -1,7 +1,7 @@
 # Step 2, variant A3: like A2 (differential diffusion), with three levels instead of two and a prompt against
 # blurry backgrounds. Intended for Filament viewports (sim.yaml render.engine: filament), whose robot already has
 # soft shadows, ambient occlusion and environment lighting, so it needs less repainting.
-#   uv run scripts/generate_photos.py --run <run> --prompts configs/prompts_a3.yaml --photos <run>_A3
+#   uv run --extra data-generation vdki-generate-photos --run <run> --prompts configs/prompts_a3.yaml --photos <run>_A3
 extends: prompts.yaml
 
 generation:

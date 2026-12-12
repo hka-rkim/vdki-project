@@ -26,7 +26,7 @@
 ```sh
 uv run ruff format --check .
 uv run ruff check .
-uv run mypy src scripts
+uv run mypy src
 uv run lint-imports
 ```
 

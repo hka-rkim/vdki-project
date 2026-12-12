@@ -6,7 +6,7 @@
 #   - tight_init + erode_robot=false + feather=3 -> keeps every pixel inside the robot mask locked to robot_denoise.
 #   - Prompt explicitly forbids other robots in the background (avoids unlabeled background robots).
 #
-#   uv run scripts/generate_photos.py --run pilot04 --prompts configs/prompts_a4.yaml --photos pilot04_a4
+#   uv run --extra data-generation vdki-generate-photos --run pilot04 --prompts configs/prompts_a4.yaml --photos pilot04_a4
 extends: prompts_a3.yaml
 
 generation:
