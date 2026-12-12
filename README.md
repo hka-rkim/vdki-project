@@ -12,10 +12,35 @@ Für Notebooks nutze `uv run marimo edit notebooks`.
 | --- | --- |
 | [`src/vdki/data_generation/`](src/vdki/data_generation/README.md) | Optionale Datengenerierung und Qualitätsprüfung |
 | `src/vdki/dataset/` | Dateipfade, Metadaten, Pose-Labels und Roboter-Splits |
-| `src/vdki/learning/` | Platz für das Training, bisher nur Grundstruktur |
+| `src/vdki/learning/` | CNN, Training und Auswertung |
 | `scripts/` | Ausführbare Programme und Diagnosewerkzeuge |
-| `configs/` | YAML-Dateien für Simulation und Bildgenerierung |
+| `configs/` | YAML-Dateien für Datengenerierung, Training und Sweeps |
 | `data/` | Lokale Daten, von Git ignoriert |
+
+## Baseline trainieren
+
+Lege die Composite-PNGs und `manifest.jsonl` in `data/photos/run_01_composite/` ab.
+Alternativ kann `VDKI_DATA` auf einen anderen Datenordner mit derselben Struktur zeigen.
+
+```sh
+uv run scripts/train.py
+uv run marimo edit notebooks/baseline.py
+```
+
+Das CNN nutzt quadratische Ausschnitte der bekannten Roboterboxen mit 10 % Rand je Seite
+(160 × 160 Pixel, RGB auf −1 bis 1 skaliert). Es sagt Ellbogen und Handgelenk getrennt
+vorher. Eine Pose zählt nur, wenn beide stimmen. Die Roboter-Splits kommen aus dem Manifest.
+Der Testsatz bleibt für die abschließende Bewertung reserviert.
+
+[Hydra](configs/training/training.yaml) setzt die Standardwerte. Einzelne Werte kannst du
+mit `uv run scripts/train.py optimizer.lr=0.0001 model.dropout=0.2` ändern.
+Unter `outputs/<Datum>/<Uhrzeit>/` liegen die Konfiguration, CSV-Metriken, der Checkpoint
+mit dem kleinsten Validierungs-Loss und die lokalen W&B-Logs.
+
+Für W&B Cloud nutze nach `uv run wandb login` die Option `tracking=online` und setze
+`WANDB_ENTITY` auf euer Team. Optional startet `uv run wandb sweep configs/sweeps/baseline.yaml`
+die Einrichtung einer Parametersuche. Führe dann `uv run wandb agent <entity/project/sweep-id>`
+mit der ausgegebenen ID aus. Der Sweep nutzt Online-Tracking.
 
 ## Vor dem Pull Request
 

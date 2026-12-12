@@ -1,0 +1,16 @@
+defaults:
+  - model: baseline
+  - optimizer: adamw
+  - dataset: composite
+  - _self_
+
+seed: 42
+batch_size: 32
+epochs: 50
+patience: 8
+tracking: offline
+project: vdki-project
+
+hydra:
+  run:
+    dir: outputs/${now:%Y-%m-%d}/${now:%H-%M-%S-%f}

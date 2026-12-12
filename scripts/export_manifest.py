@@ -1,7 +1,7 @@
 """Export a clean, training-ready JSONL manifest with deterministic robot-level train/val/test splits.
 
-    uv run scripts/export_manifest.py --run run01 --photos run01_comp
-    uv run scripts/export_manifest.py --run run01 --photos run01_a4 --only-sam-ok
+    uv run scripts/export_manifest.py --run run_01 --photos run_01_composite
+    uv run scripts/export_manifest.py --run run_01 --photos run_01_flux --only-sam-ok
 
 Robot-level splitting guarantees that validation and test robots are completely unseen during training,
 directly measuring cross-robot generalization as required by RKIM Part 1.
@@ -22,7 +22,9 @@ COMBO_TO_ID = {f"{e}_{w}": i for i, (e, w) in enumerate(ALL_CLASS_COMBOS)}
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--run", required=True, help="viewport run under data/viewports/")
-    p.add_argument("--photos", required=True, help="photo run under data/photos/ (e.g. run01_comp or run01_a4)")
+    p.add_argument(
+        "--photos", required=True, help="photo run under data/photos/ (e.g. run_01_composite or run_01_flux)"
+    )
     p.add_argument("--out", type=Path, help="output JSONL path (default: data/photos/<photos>/manifest.jsonl)")
     p.add_argument("--only-sam-ok", action="store_true", help="keep only samples where <id>_check.json has ok=true")
     p.add_argument("--drop-ambiguous", action="store_true", help="exclude samples with pose_labels.ambiguous=true")
@@ -54,7 +56,7 @@ def main() -> None:
         robots_seen.add(vmeta["robot"])
         entries.append((sid, vf, pf, vmeta, pmeta, check))
 
-    # Always split over ALL robots in the viewport run so run01_comp and run01_a4 share the EXACT same robot splits!
+    # Split all viewport robots before filtering so every photo run uses the same splits.
     all_robots = sorted(
         {dataset.read_json(dataset.viewport_files(args.run, sid)["meta"])["robot"] for sid in dataset.list_ids(vp_dir)}
     )

@@ -3,6 +3,7 @@ name = "vdki-project"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "hydra-core>=1.3.8",
     "lightning>=2.6.6",
     "marimo>=0.26.1",
     "matplotlib>=3.11.2",
@@ -10,7 +11,9 @@ dependencies = [
     "pillow>=13.0.0",
     "pyyaml>=6.0.4",
     "torch>=2.15.0",
+    "torchmetrics>=1.9.0",
     "torchvision>=0.29.2",
+    "wandb>=0.31.3",
 ]
 
 [project.optional-dependencies]
@@ -44,6 +47,7 @@ dev = [
 ci = [
     { include-group = "dev" },
     "aiohttp>=3.14.5",
+    "hydra-core>=1.3.8",
     "numpy>=2.5.5",
     "opencv-python>=5.1.0.95",
     "pillow>=13.0.0",
@@ -79,7 +83,7 @@ warn_redundant_casts = true
 
 # Native extensions without stubs and runtimes absent from the default or CI environment.
 [[tool.mypy.overrides]]
-module = ["mujoco.*", "pxr.*", "collada.*", "robot_descriptions.*", "torch.*", "transformers.*", "cv2.*", "trimesh.*"]
+module = ["mujoco.*", "pxr.*", "collada.*", "robot_descriptions.*", "torch.*", "lightning.*", "torchmetrics.*", "matplotlib.*", "transformers.*", "cv2.*", "trimesh.*"]
 ignore_missing_imports = true
 
 [tool.importlinter]
