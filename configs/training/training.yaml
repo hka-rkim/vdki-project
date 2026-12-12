@@ -3,6 +3,7 @@ defaults:
   - optimizer: adamw
   - dataset: composite
   - _self_
+  - experiment: 01_baseline
 
 seed: 42
 batch_size: 32
@@ -14,4 +15,4 @@ project: vdki-project
 
 hydra:
   run:
-    dir: outputs/${now:%Y-%m-%d}/${now:%H-%M-%S-%f}
+    dir: outputs/${experiment_name}/${now:%Y-%m-%d_%H-%M-%S-%f}

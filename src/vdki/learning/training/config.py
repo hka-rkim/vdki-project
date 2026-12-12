@@ -1,10 +1,12 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass
 class ModelConfig:
-    channels: list[int]
     dropout: float
+    name: str = "baseline"
+    channels: list[int] = field(default_factory=list)
+    pretrained: bool = False
 
 
 @dataclass
@@ -18,6 +20,7 @@ class DatasetConfig:
 class OptimizerConfig:
     lr: float
     weight_decay: float
+    head_lr: float | None = None
 
 
 @dataclass
@@ -32,3 +35,4 @@ class TrainingConfig:
     tracking: str
     project: str
     entity: str | None = None
+    experiment_name: str = "01_baseline"

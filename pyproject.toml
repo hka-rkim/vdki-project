@@ -13,6 +13,7 @@ dependencies = [
     "torch>=2.15.0",
     "torchmetrics>=1.9.0",
     "torchvision>=0.29.2",
+    "transformers>=5.27.0",
     "wandb>=0.31.3",
 ]
 
@@ -23,7 +24,6 @@ data-generation = [
     "opencv-python>=5.1.0.95",
     "pycollada>=0.9.3",
     "robot-descriptions>=3.4.0",
-    "transformers>=5.27.0",
     "trimesh>=5.2.4",
     "usd-core>=26.11",
 ]
@@ -83,7 +83,7 @@ warn_redundant_casts = true
 
 # Native extensions without stubs and runtimes absent from the default or CI environment.
 [[tool.mypy.overrides]]
-module = ["mujoco.*", "pxr.*", "collada.*", "robot_descriptions.*", "torch.*", "lightning.*", "torchmetrics.*", "matplotlib.*", "transformers.*", "cv2.*", "trimesh.*"]
+module = ["mujoco.*", "pxr.*", "collada.*", "robot_descriptions.*", "torch.*", "torchvision.*", "lightning.*", "torchmetrics.*", "matplotlib.*", "transformers.*", "cv2.*", "trimesh.*"]
 ignore_missing_imports = true
 
 [tool.importlinter]

@@ -10,8 +10,9 @@ from vdki.data_generation.simulation.config import (
     Lighting,
     RobotDescription,
 )
+from vdki.dataset.labels import SEMANTIC_KEYPOINTS
 
-from .robot import MAX_VISUAL_GROUP, MOUNT_GEOMS, PARALLEL_THRESHOLD, SEMANTIC_KEYPOINTS, SEVEN_AXIS, TOOL_GEOMS, Robot
+from .robot import MAX_VISUAL_GROUP, MOUNT_GEOMS, PARALLEL_THRESHOLD, SEVEN_AXIS, TOOL_GEOMS, Robot
 from .scene import _add_filament_look, _add_viewport_scene, _apply_paint_material, _paint_base
 
 MIN_PAINT_CHROMA = 0.25

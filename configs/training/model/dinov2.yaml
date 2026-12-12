@@ -1,0 +1,3 @@
+name: dinov2
+pretrained: true
+dropout: 0.3
