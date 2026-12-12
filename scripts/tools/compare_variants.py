@@ -1,6 +1,6 @@
 """Side-by-side comparison of photo variants of one viewport run (different generation settings / backends).
 
-    uv run scripts/tools/compare_variants.py --run pilot02 --photos pilot02_A pilot02_A2 pilot02_B \
+    uv run --extra data-generation scripts/tools/compare_variants.py --run pilot02 --photos pilot02_A pilot02_B \
         --out data/previews/compare.png [--ids 000001,000019]
 
 Per sample one row: viewport, then each variant with the MuJoCo robot outline (green) and its check result
