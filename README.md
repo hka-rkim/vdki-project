@@ -22,7 +22,13 @@ Für Notebooks nutze `uv run marimo edit notebooks`.
 Lege die Composite-PNGs und `manifest.jsonl` in `data/photos/run_01_composite/` ab.
 Alternativ kann `VDKI_DATA` auf einen anderen Datenordner mit derselben Struktur zeigen.
 
+Das Training protokolliert Metriken, Konfiguration und Laufzeitinformationen im
+[privaten W&B-Projekt](https://wandb.ai/hka-rkim/vdki-project). Dafür brauchst du Zugang
+zum Team `hka-rkim`. Bilder und Modellgewichte bleiben lokal.
+Ohne Teamzugang oder für lokale Läufe genügt `uv run scripts/train.py tracking=offline` ohne Login.
+
 ```sh
+uv run wandb login  # einmalig mit deinem eigenen Konto
 uv run scripts/train.py
 uv run marimo edit notebooks/baseline.py
 ```
@@ -37,8 +43,7 @@ mit `uv run scripts/train.py optimizer.lr=0.0001 model.dropout=0.2` ändern.
 Unter `outputs/<Datum>/<Uhrzeit>/` liegen die Konfiguration, CSV-Metriken, der Checkpoint
 mit dem kleinsten Validierungs-Loss und die lokalen W&B-Logs.
 
-Für W&B Cloud nutze nach `uv run wandb login` die Option `tracking=online` und setze
-`WANDB_ENTITY` auf euer Team. Optional startet `uv run wandb sweep configs/sweeps/baseline.yaml`
+Optional startet `uv run wandb sweep --entity hka-rkim configs/sweeps/baseline.yaml`
 die Einrichtung einer Parametersuche. Führe dann `uv run wandb agent <entity/project/sweep-id>`
 mit der ausgegebenen ID aus. Der Sweep nutzt Online-Tracking.
 
