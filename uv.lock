@@ -3638,6 +3638,7 @@ dependencies = [
     { name = "torch" },
     { name = "torchmetrics" },
     { name = "torchvision" },
+    { name = "transformers" },
     { name = "wandb" },
 ]
 
@@ -3648,7 +3649,6 @@ data-generation = [
     { name = "opencv-python" },
     { name = "pycollada" },
     { name = "robot-descriptions" },
-    { name = "transformers" },
     { name = "trimesh" },
     { name = "usd-core" },
 ]
@@ -3690,7 +3690,7 @@ requires-dist = [
     { name = "torch", specifier = ">=2.15.0" },
     { name = "torchmetrics", specifier = ">=1.9.0" },
     { name = "torchvision", specifier = ">=0.29.2" },
-    { name = "transformers", marker = "extra == 'data-generation'", specifier = ">=5.27.0" },
+    { name = "transformers", specifier = ">=5.27.0" },
     { name = "trimesh", marker = "extra == 'data-generation'", specifier = ">=5.2.4" },
     { name = "usd-core", marker = "extra == 'data-generation'", specifier = ">=26.11" },
     { name = "wandb", specifier = ">=0.31.3" },

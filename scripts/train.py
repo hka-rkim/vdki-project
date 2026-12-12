@@ -1,4 +1,4 @@
-"""Train a two-head baseline on robot-disjoint manifest splits."""
+"""Train a two-head pose classifier on robot-disjoint manifest splits."""
 
 from pathlib import Path
 
@@ -12,7 +12,7 @@ from omegaconf import DictConfig, OmegaConf
 from torch.utils.data import DataLoader
 
 from vdki.learning.training.config import TrainingConfig
-from vdki.learning.training.data import load_crops, read_splits
+from vdki.learning.training.data import load_samples, read_splits
 from vdki.learning.training.module import PoseClassifier
 
 
@@ -27,9 +27,9 @@ def main(cfg: DictConfig) -> None:
     splits = read_splits(config.dataset.run)
     loaders = {}
     for split, samples in splits.items():
-        print(f"Loading {len(samples)} {split} images", flush=True)
+        print(f"Loading {len(samples)} {split} samples", flush=True)
         loaders[split] = DataLoader(
-            load_crops(samples, config.dataset), batch_size=config.batch_size, shuffle=split == "train"
+            load_samples(samples, config), batch_size=config.batch_size, shuffle=split == "train"
         )
     csv = CSVLogger(str(output), name="csv", version="")
     loggers: list[Logger] = [csv]
@@ -37,13 +37,17 @@ def main(cfg: DictConfig) -> None:
         loggers.append(
             WandbLogger(
                 project=config.project,
+                group=config.experiment_name,
+                name=f"{config.experiment_name}-{output.name}",
                 entity=config.entity,
                 save_dir=str(output),
                 offline=config.tracking == "offline",
                 log_model=False,
             )
         )
-    checkpoint = ModelCheckpoint(dirpath=output / "checkpoints", monitor="val/loss", filename="best")
+    checkpoint = ModelCheckpoint(
+        dirpath=output / "checkpoints", monitor="val/loss", filename="best", save_weights_only=True
+    )
     trainer = lightning.Trainer(
         default_root_dir=output,
         max_epochs=config.epochs,
@@ -51,6 +55,7 @@ def main(cfg: DictConfig) -> None:
         precision="bf16-mixed" if torch.cuda.is_available() and torch.cuda.is_bf16_supported() else "32-true",
         deterministic=True,
         enable_progress_bar=False,
+        log_every_n_steps=10,
         logger=loggers,
         callbacks=[checkpoint, EarlyStopping(monitor="val/loss", patience=config.patience, verbose=True)],
     )

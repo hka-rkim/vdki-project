@@ -1,0 +1,12 @@
+# @package _global_
+defaults:
+  - override /model: dinov2
+
+experiment_name: 04_dinov2
+dataset:
+  size: 224
+optimizer:
+  lr: 0.00001
+  head_lr: 0.0003
+batch_size: 16
+patience: 15

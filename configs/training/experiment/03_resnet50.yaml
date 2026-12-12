@@ -1,0 +1,11 @@
+# @package _global_
+defaults:
+  - override /model: resnet50
+
+experiment_name: 03_resnet50
+dataset:
+  size: 384
+optimizer:
+  lr: 0.0001
+batch_size: 16
+patience: 15

@@ -12,36 +12,47 @@ Für Notebooks nutze `uv run marimo edit notebooks`.
 | --- | --- |
 | [`src/vdki/data_generation/`](src/vdki/data_generation/README.md) | Optionale Datengenerierung und Qualitätsprüfung |
 | `src/vdki/dataset/` | Dateipfade, Metadaten, Pose-Labels und Roboter-Splits |
-| `src/vdki/learning/` | CNN, Training und Auswertung |
+| `src/vdki/learning/` | Modelle, Training und Auswertung |
 | `scripts/` | Ausführbare Programme und Diagnosewerkzeuge |
 | `configs/` | YAML-Dateien für Datengenerierung, Training und Sweeps |
 | `data/` | Lokale Daten, von Git ignoriert |
 
-## Baseline trainieren
+## Experiment starten
 
-Lege die Composite-PNGs und `manifest.jsonl` in `data/photos/run_01_composite/` ab.
-Alternativ kann `VDKI_DATA` auf einen anderen Datenordner mit derselben Struktur zeigen.
+Lege `manifest.jsonl` und die Composite-PNGs in `data/photos/run_01_composite/` ab.
+Alternativ kann `VDKI_DATA` auf einen Datenordner mit derselben Struktur zeigen.
+Für das Keypoint-Experiment genügt das Manifest.
 
-Das Training protokolliert Metriken, Konfiguration und Laufzeitinformationen im
-[privaten W&B-Projekt](https://wandb.ai/hka-rkim/vdki-project). Dafür brauchst du Zugang
-zum Team `hka-rkim`. Bilder und Modellgewichte bleiben lokal.
-Ohne Teamzugang oder für lokale Läufe genügt `uv run scripts/train.py tracking=offline` ohne Login.
+Melde dich einmal mit `uv run wandb login` für das [Teamprojekt](https://wandb.ai/hka-rkim/vdki-project) an.
+Ohne Login kannst du an jeden Trainingsbefehl `tracking=offline` anhängen.
 
 ```sh
-uv run wandb login  # einmalig mit deinem eigenen Konto
-uv run scripts/train.py
-uv run marimo edit notebooks/baseline.py
+uv run scripts/train.py experiment=01_baseline
+uv run scripts/train.py experiment=02_keypoints
+uv run scripts/train.py experiment=03_resnet50
+uv run scripts/train.py experiment=04_dinov2
 ```
 
-Das CNN nutzt quadratische Ausschnitte der bekannten Roboterboxen mit 10 % Rand je Seite
-(160 × 160 Pixel, RGB auf −1 bis 1 skaliert). Es sagt Ellbogen und Handgelenk getrennt
-vorher. Eine Pose zählt nur, wenn beide stimmen. Die Roboter-Splits kommen aus dem Manifest.
-Der Testsatz bleibt für die abschließende Bewertung reserviert.
+| Experiment | Eingabe und Modell |
+| --- | --- |
+| `01_baseline` | Eigenes CNN, 160 × 160 Pixel. Standard ohne Experimentangabe. |
+| `02_keypoints` | MLP mit fünf bekannten 2D-Punkten aus der Simulation. Misst die Klassifikation bei perfekter Punktlokalisierung. |
+| `03_resnet50` | ResNet50 mit ImageNet-Gewichten, 384 × 384 Pixel |
+| `04_dinov2` | DINOv2 ViT-B/14, 224 × 224 Pixel |
 
-[Hydra](configs/training/training.yaml) setzt die Standardwerte. Einzelne Werte kannst du
-mit `uv run scripts/train.py optimizer.lr=0.0001 model.dropout=0.2` ändern.
-Unter `outputs/<Datum>/<Uhrzeit>/` liegen die Konfiguration, CSV-Metriken, der Checkpoint
-mit dem kleinsten Validierungs-Loss und die lokalen W&B-Logs.
+Die Bildmodelle verwenden die bekannte Roboterbox mit 10 % Rand je Seite.
+ResNet50 und DINOv2 laden ihre Startgewichte beim ersten Training herunter.
+Alle Modelle verwenden dieselben Roboter-Splits. Eine Pose zählt nur, wenn Ellbogen und
+Handgelenk stimmen. Der Testsatz bleibt für die abschließende Bewertung reserviert.
+
+[Hydra](configs/training/training.yaml) kombiniert die [Experimentdatei](configs/training/experiment/)
+mit Modell, Datensatz und Optimierer. Einzelne Werte lassen sich direkt ändern, etwa mit
+`uv run scripts/train.py experiment=03_resnet50 optimizer.lr=0.00005`.
+
+W&B gruppiert die Läufe nach Experiment. Unter `outputs/<Experiment>/<Zeitstempel>/`
+liegen Konfiguration, CSV-Metriken und der Checkpoint mit dem kleinsten Validierungs-Loss.
+Bilder und Gewichte bleiben lokal. Mit `uv run marimo edit notebooks/baseline.py`
+kannst du die gespeicherten Läufe auswerten.
 
 Optional startet `uv run wandb sweep --entity hka-rkim configs/sweeps/baseline.yaml`
 die Einrichtung einer Parametersuche. Führe dann `uv run wandb agent <entity/project/sweep-id>`

@@ -1,0 +1,8 @@
+# @package _global_
+defaults:
+  - override /model: keypoint_mlp
+
+experiment_name: 02_keypoints
+batch_size: 128
+epochs: 150
+patience: 20

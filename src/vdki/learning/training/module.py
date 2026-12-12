@@ -5,24 +5,24 @@ import torch
 from torch import Tensor
 from torch.nn.functional import cross_entropy
 
-from vdki.learning.models import BaselineCNN
+from vdki.learning.models import build_model
 
 from .config import TrainingConfig
 
 
 class PoseClassifier(lightning.LightningModule):
-    def __init__(self, config: TrainingConfig) -> None:
+    def __init__(self, config: TrainingConfig, *, initialize: bool = True) -> None:
         super().__init__()
         self.save_hyperparameters(asdict(config))
         self.config = config
-        self.model = BaselineCNN(**asdict(config.model))
+        self.model = build_model(config.model, initialize=initialize)
 
-    def forward(self, images: Tensor) -> tuple[Tensor, Tensor]:
-        return self.model(images.float() / 127.5 - 1)
+    def forward(self, inputs: Tensor) -> tuple[Tensor, Tensor]:
+        return self.model(inputs)
 
     def _step(self, batch: tuple[Tensor, Tensor], stage: str) -> Tensor:
-        images, labels = batch
-        elbow, wrist = self(images)
+        inputs, labels = batch
+        elbow, wrist = self(inputs)
         loss = (cross_entropy(elbow, labels[:, 0]) + cross_entropy(wrist, labels[:, 1])) / 2
         elbow_ok = elbow.argmax(1) == labels[:, 0]
         wrist_ok = wrist.argmax(1) == labels[:, 1]
@@ -35,7 +35,7 @@ class PoseClassifier(lightning.LightningModule):
             },
             on_step=False,
             on_epoch=True,
-            batch_size=len(images),
+            batch_size=len(inputs),
         )
         return loss
 
@@ -46,4 +46,12 @@ class PoseClassifier(lightning.LightningModule):
         self._step(batch, "val")
 
     def configure_optimizers(self) -> torch.optim.AdamW:
-        return torch.optim.AdamW(self.parameters(), **asdict(self.config.optimizer))
+        optimizer = self.config.optimizer
+        if optimizer.head_lr is None:
+            return torch.optim.AdamW(self.parameters(), lr=optimizer.lr, weight_decay=optimizer.weight_decay)
+        groups: list[dict[str, object]] = [
+            {"params": self.model.backbone.parameters()},
+            {"params": self.model.elbow_head.parameters(), "lr": optimizer.head_lr},
+            {"params": self.model.wrist_head.parameters(), "lr": optimizer.head_lr},
+        ]
+        return torch.optim.AdamW(groups, lr=optimizer.lr, weight_decay=optimizer.weight_decay)

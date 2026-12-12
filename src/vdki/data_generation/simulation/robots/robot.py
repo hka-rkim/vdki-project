@@ -16,8 +16,6 @@ PARALLEL_THRESHOLD = 0.9
 SEVEN_AXIS = 7
 MAX_VISUAL_GROUP = 2
 
-SEMANTIC_KEYPOINTS = ["base", "shoulder", "elbow", "wrist", "flange_tip"]
-
 
 @dataclass
 class Robot:

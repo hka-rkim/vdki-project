@@ -31,6 +31,7 @@ from numpy.typing import NDArray
 
 from .models import PoseLabels
 
+SEMANTIC_KEYPOINTS = ("base", "shoulder", "elbow", "wrist", "flange_tip")
 MIN_LINK_LENGTH = 1e-8
 
 LABEL_TO_ID = {"none": 0, "up": 1, "down": 2}

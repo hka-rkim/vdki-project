@@ -1,4 +1,4 @@
-"""Local plots and validation for saved baseline runs."""
+"""Local plots and validation for saved pose experiments."""
 
 import csv
 from pathlib import Path
@@ -14,7 +14,7 @@ from torchmetrics.functional.classification import multiclass_confusion_matrix
 from vdki.dataset.labels import ID_TO_LABEL
 
 from .training.config import TrainingConfig
-from .training.data import load_crops, read_splits
+from .training.data import load_samples, read_splits
 from .training.module import PoseClassifier
 
 
@@ -40,16 +40,16 @@ def validate_checkpoint(run: Path) -> tuple[Tensor, Tensor]:
     if not isinstance(config, TrainingConfig):
         raise ValueError("Invalid checkpoint configuration")
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = PoseClassifier(config)
+    model = PoseClassifier(config, initialize=False)
     model.load_state_dict(checkpoint["state_dict"])
     model.to(device).eval()
     samples = read_splits(config.dataset.run)["val"]
-    data = load_crops(samples, config.dataset)
+    data = load_samples(samples, config)
     predictions = []
     mixed = device.type == "cuda" and torch.cuda.is_bf16_supported()
     with torch.autocast(device.type, dtype=torch.bfloat16, enabled=mixed):
-        for images, _ in DataLoader(data, batch_size=config.batch_size):
-            elbow, wrist = model(images.to(device))
+        for inputs, _ in DataLoader(data, batch_size=config.batch_size):
+            elbow, wrist = model(inputs.to(device))
             predictions.append(torch.stack([elbow.argmax(1), wrist.argmax(1)], dim=1).cpu())
     return data.tensors[1], torch.cat(predictions)
 
