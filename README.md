@@ -11,11 +11,14 @@ Für Notebooks nutze `uv run marimo edit notebooks`.
 | Ordner | Inhalt |
 | --- | --- |
 | [`src/vdki/data_generation/`](src/vdki/data_generation/README.md) | Optionale Datengenerierung und Qualitätsprüfung |
-| `src/vdki/dataset/` | Dateipfade, Metadaten, Pose-Labels und Roboter-Splits |
+| `src/vdki/dataset/` | Dateipfade, Metadaten, Pose-Labels, Roboter-Splits und Manifestexport |
 | `src/vdki/learning/` | Modelle, Training und Auswertung |
-| `scripts/` | Datengenerierung, Diagnosewerkzeuge und Manifestexport |
 | `configs/` | YAML-Dateien für Datengenerierung, Training und Sweeps |
 | `data/` | Lokale Daten, von Git ignoriert |
+
+Jeder Befehl hat ein eigenes Modul im `cli/`-Ordner des zugehörigen Pakets.
+Die [Befehle in `pyproject.toml`](pyproject.toml) verweisen direkt auf die jeweilige `main()`-Funktion.
+Mit `--help` siehst du die verfügbaren Optionen, zum Beispiel `uv run vdki-export-manifest --help`.
 
 ## Experiment starten
 
@@ -70,7 +73,7 @@ GitHub Actions führt diese vier Prüfungen auch für Pull Requests und auf `mai
 ```sh
 uv run ruff format --check .
 uv run ruff check .
-uv run mypy src scripts
+uv run mypy src
 uv run lint-imports
 ```
 

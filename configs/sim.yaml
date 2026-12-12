@@ -1,4 +1,4 @@
-# Step 1: MuJoCo viewports (scripts/render_viewports.py)
+# Step 1: MuJoCo viewports (vdki-render-viewports)
 
 seed: 0
 samples_per_robot: 10

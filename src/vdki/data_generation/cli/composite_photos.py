@@ -1,15 +1,16 @@
 """Fast MuJoCo background compositing for a viewport run (~0.08 s/image, 0.00 px keypoint shift).
 
 # Perspective-matched Poly Haven industrial halls (default: matches Filament's env + random yaw/hall mix):
-uv run --extra data-generation scripts/composite_photos.py --run pilot05 --out pilot05_comp
+uv run --extra data-generation vdki-composite-photos --run pilot05 --out pilot05_comp
 
 # Or mix with custom 2D factory/lab background photos:
-uv run --extra data-generation scripts/composite_photos.py --run pilot05 --bg-dir data/backgrounds --flat-prob 0.5
+uv run --extra data-generation vdki-composite-photos --run pilot05 --bg-dir data/backgrounds --flat-prob 0.5
 """
 
 import argparse
 import time
 from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -19,33 +20,23 @@ from PIL import Image
 from vdki import dataset
 from vdki.data_generation.environment import CACHE as HDRI_CACHE
 from vdki.data_generation.image_generation.compositing import (
+    BackgroundPool,
     CompositeConfig,
     composite_viewport,
     list_cached_panoramas,
-    load_panorama,
-    project_panorama,
-    sample_flat_background,
 )
 
 
 def _composite_one(
-    job: tuple[str, str, str, int, list[Path], dict[str, Path], list[Path], float, float, float, float, float, bool],
+    sid: str,
+    *,
+    run_name: str,
+    out_name: str,
+    seed: int,
+    backgrounds: BackgroundPool,
+    config: CompositeConfig,
+    overwrite: bool,
 ) -> tuple[str, float, dict[str, str | float]]:
-    (
-        sid,
-        run_name,
-        out_name,
-        seed,
-        panos,
-        pano_by_name,
-        flat_bgs,
-        flat_prob,
-        match_env_prob,
-        shadow,
-        harmonize,
-        noise,
-        overwrite,
-    ) = job
     vf = dataset.viewport_files(run_name, sid)
     pf = dataset.photo_files(out_name, sid)
     if not overwrite and pf["image"].exists() and pf["meta"].exists():
@@ -57,35 +48,10 @@ def _composite_one(
     mask = np.asarray(Image.open(vf["mask"])) > 0
     mount = np.asarray(Image.open(vf["mount_mask"])) > 0 if vf["mount_mask"].exists() else None
     depth = np.load(vf["depth"]) if vf["depth"].exists() else None
-    cam = vmeta["camera"]
-    w, h = cam["image_size"]
 
     t0 = time.time()
-    use_flat = bool(flat_bgs) and (rng.random() < flat_prob)
-    if use_flat:
-        bg_rgb = sample_flat_background(flat_bgs, (w, h), rng)
-        bg_info: dict[str, str | float] = {"type": "flat_2d"}
-    else:
-        env_name = vmeta.get("render", {}).get("env")
-        if env_name in pano_by_name and rng.random() < match_env_prob:
-            pano_path = pano_by_name[env_name]
-            yaw = 0.0
-        else:
-            pano_path = panos[int(rng.integers(len(panos)))]
-            yaw = float(rng.uniform(0.0, 360.0))
-        pano = load_panorama(str(pano_path))
-        bg_rgb = project_panorama(pano, cam, yaw_offset_deg=yaw)
-        bg_info = {"type": "panorama", "env": pano_path.stem, "yaw_deg": round(yaw, 1)}
-
-    comp = composite_viewport(
-        vp_rgb,
-        mask,
-        mount,
-        depth,
-        bg_rgb,
-        CompositeConfig(shadow, harmonize, noise),
-        rng=rng,
-    )
+    bg_rgb, bg_info = backgrounds.sample(vmeta["camera"], vmeta.get("render", {}).get("env"), rng)
+    comp = composite_viewport(vp_rgb, mask, mount, depth, bg_rgb, config, rng=rng)
     pf["image"].parent.mkdir(parents=True, exist_ok=True)
     Image.fromarray(comp).save(pf["image"])
     elapsed = round(time.time() - t0, 3)
@@ -141,7 +107,6 @@ def main() -> None:
                 panos = curated
     if not panos:
         raise RuntimeError(f"No cached .jpg panoramas found in {HDRI_CACHE}")
-    pano_by_name = {p.stem: p for p in panos}
 
     flat_bgs: list[Path] = []
     if args.bg_dir and args.bg_dir.exists():
@@ -165,33 +130,24 @@ def main() -> None:
         },
     )
 
-    jobs = [
-        (
-            sid,
-            args.run,
-            out_name,
-            args.seed,
-            panos,
-            pano_by_name,
-            flat_bgs,
-            args.flat_prob,
-            args.match_env_prob,
-            args.shadow,
-            args.harmonize,
-            args.noise,
-            args.overwrite,
-        )
-        for sid in ids
-    ]
+    composite_one = partial(
+        _composite_one,
+        run_name=args.run,
+        out_name=out_name,
+        seed=args.seed,
+        backgrounds=BackgroundPool(panos, flat_bgs, flat_prob=args.flat_prob, match_env_prob=args.match_env_prob),
+        config=CompositeConfig(shadow_strength=args.shadow, harmonize=args.harmonize, noise_std=args.noise),
+        overwrite=args.overwrite,
+    )
     t_all = time.time()
-    if args.workers > 1 and len(jobs) > 1:
+    if args.workers > 1 and len(ids) > 1:
         with ProcessPoolExecutor(max_workers=args.workers) as ex:
-            for idx, (sid, elapsed, bg_info) in enumerate(ex.map(_composite_one, jobs, chunksize=8), 1):
+            for idx, (sid, elapsed, bg_info) in enumerate(ex.map(composite_one, ids, chunksize=8), 1):
                 if idx % 200 == 0 or idx == len(ids):
                     print(f"[{idx}/{len(ids)}] {sid}  ({elapsed * 1000:.0f} ms)  {bg_info}", flush=True)
     else:
-        for idx, job in enumerate(jobs, 1):
-            sid, elapsed, bg_info = _composite_one(job)
+        for idx, sid in enumerate(ids, 1):
+            _, elapsed, bg_info = composite_one(sid)
             if idx % 10 == 0 or idx == len(ids):
                 print(f"[{idx}/{len(ids)}] {sid}  ({elapsed * 1000:.0f} ms)  {bg_info}", flush=True)
 

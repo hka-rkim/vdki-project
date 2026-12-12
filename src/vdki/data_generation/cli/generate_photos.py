@@ -1,10 +1,10 @@
 """Step 2: turn the viewports of a run into realistic photos with ComfyUI / FLUX 3 Klein.
 
-    uv run --extra data-generation scripts/generate_photos.py --run run_01 --prompts configs/prompts.yaml
+    uv run --extra data-generation vdki-generate-photos --run run_01 --prompts configs/prompts.yaml
 
 Uses a running ComfyUI server or starts (and afterwards stops) one from `comfy_dir`.
 Samples that already have a photo are skipped, so an interrupted run can simply be restarted.
-With --redo-rejected, photos that scripts/check_photos.py rejected are generated again with a new seed.
+With --redo-rejected, photos that vdki-check-photos rejected are generated again with a new seed.
 """
 
 import argparse
@@ -182,7 +182,7 @@ def main() -> None:
     p.add_argument("--per-robot-limit", type=int, help="only the first N viewports per robot (preserves class balance)")
     p.add_argument("--ids", help="comma-separated sample ids to generate")
     p.add_argument("--verbose", action="store_true", help="show sampling steps")
-    p.add_argument("--redo-rejected", action="store_true", help="regenerate photos rejected by check_photos.py")
+    p.add_argument("--redo-rejected", action="store_true", help="regenerate photos rejected by vdki-check-photos")
     args = p.parse_args()
     args.photos = args.photos or args.run
     cfg = load_config(args.prompts)

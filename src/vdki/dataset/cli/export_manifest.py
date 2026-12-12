@@ -1,7 +1,7 @@
 """Export a clean, training-ready JSONL manifest with deterministic robot-level train/val/test splits.
 
-    uv run scripts/export_manifest.py --run run_01 --photos run_01_composite
-    uv run scripts/export_manifest.py --run run_01 --photos run_01_flux --only-sam-ok
+    uv run vdki-export-manifest --run run_01 --photos run_01_composite
+    uv run vdki-export-manifest --run run_01 --photos run_01_flux --only-sam-ok
 
 Robot-level splitting guarantees that validation and test robots are completely unseen during training,
 directly measuring cross-robot generalization as required by RKIM Part 1.

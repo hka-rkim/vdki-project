@@ -1,4 +1,4 @@
-# Step 2, backend B: Z-Image-Turbo + Fun ControlNet Union (scripts/generate_photos.py --prompts configs/prompts_zimage.yaml)
+# Step 2, backend B: Z-Image-Turbo + Fun ControlNet Union (vdki-generate-photos --prompts configs/prompts_zimage.yaml)
 # The structure comes from the canny edges of robot + mount (ControlNet), colours from the img2img start image and
 # the prompt. Everything not set here (comfy_dir, seed, variables) comes from `extends`.
 extends: prompts.yaml

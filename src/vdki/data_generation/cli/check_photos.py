@@ -1,6 +1,6 @@
 """Step 3: check that every photo of a run still matches its viewport.
 
-    uv run --extra data-generation scripts/check_photos.py --run pilot02
+    uv run --extra data-generation vdki-check-photos --run pilot02
 
 Writes data/photos/<run>/<id>_check.json ({"recall", "precision", "iou", "centroid_shift", "background_flat",
 "ok"}) and prints a summary. Besides alignment it rejects photos whose background is still the plain viewport.
