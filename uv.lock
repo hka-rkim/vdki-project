@@ -3281,26 +3281,30 @@ name = "vdki-project"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
-    { name = "aiohttp" },
     { name = "lightning" },
     { name = "marimo" },
     { name = "matplotlib" },
-    { name = "mujoco" },
     { name = "numpy" },
-    { name = "opencv-python" },
     { name = "pillow" },
-    { name = "pycollada" },
     { name = "pyyaml" },
-    { name = "robot-descriptions" },
     { name = "torch" },
     { name = "torchvision" },
+]
+
+[package.optional-dependencies]
+data-generation = [
+    { name = "aiohttp" },
+    { name = "mujoco" },
+    { name = "opencv-python" },
+    { name = "pycollada" },
+    { name = "robot-descriptions" },
     { name = "transformers" },
     { name = "trimesh" },
     { name = "usd-core" },
 ]
 
 [package.dev-dependencies]
-dev = [
+ci = [
     { name = "aiohttp" },
     { name = "import-linter" },
     { name = "mypy" },
@@ -3311,29 +3315,36 @@ dev = [
     { name = "trimesh" },
     { name = "types-pyyaml" },
 ]
+dev = [
+    { name = "import-linter" },
+    { name = "mypy" },
+    { name = "ruff" },
+    { name = "types-pyyaml" },
+]
 
 [package.metadata]
 requires-dist = [
-    { name = "aiohttp", specifier = ">=3.14.5" },
+    { name = "aiohttp", marker = "extra == 'data-generation'", specifier = ">=3.14.5" },
     { name = "lightning", specifier = ">=2.6.6" },
     { name = "marimo", specifier = ">=0.26.1" },
     { name = "matplotlib", specifier = ">=3.11.2" },
-    { name = "mujoco", specifier = ">=4.1.0" },
+    { name = "mujoco", marker = "extra == 'data-generation'", specifier = ">=4.1.0" },
     { name = "numpy", specifier = ">=2.5.5" },
-    { name = "opencv-python", specifier = ">=5.1.0.95" },
+    { name = "opencv-python", marker = "extra == 'data-generation'", specifier = ">=5.1.0.95" },
     { name = "pillow", specifier = ">=13.0.0" },
-    { name = "pycollada", specifier = ">=0.9.3" },
+    { name = "pycollada", marker = "extra == 'data-generation'", specifier = ">=0.9.3" },
     { name = "pyyaml", specifier = ">=6.0.4" },
-    { name = "robot-descriptions", specifier = ">=3.4.0" },
+    { name = "robot-descriptions", marker = "extra == 'data-generation'", specifier = ">=3.4.0" },
     { name = "torch", specifier = ">=2.15.0" },
     { name = "torchvision", specifier = ">=0.29.2" },
-    { name = "transformers", specifier = ">=5.27.0" },
-    { name = "trimesh", specifier = ">=5.2.4" },
-    { name = "usd-core", specifier = ">=26.11" },
+    { name = "transformers", marker = "extra == 'data-generation'", specifier = ">=5.27.0" },
+    { name = "trimesh", marker = "extra == 'data-generation'", specifier = ">=5.2.4" },
+    { name = "usd-core", marker = "extra == 'data-generation'", specifier = ">=26.11" },
 ]
+provides-extras = ["data-generation"]
 
 [package.metadata.requires-dev]
-dev = [
+ci = [
     { name = "aiohttp", specifier = ">=3.14.5" },
     { name = "import-linter", specifier = ">=2.17" },
     { name = "mypy", specifier = ">=2.4.1" },
@@ -3342,6 +3353,12 @@ dev = [
     { name = "pillow", specifier = ">=13.0.0" },
     { name = "ruff", specifier = ">=0.17.6" },
     { name = "trimesh", specifier = ">=5.2.4" },
+    { name = "types-pyyaml", specifier = ">=6.0.12.20261206" },
+]
+dev = [
+    { name = "import-linter", specifier = ">=2.17" },
+    { name = "mypy", specifier = ">=2.4.1" },
+    { name = "ruff", specifier = ">=0.17.6" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20261206" },
 ]
 

@@ -2,7 +2,7 @@
 keypoints drawn on top, to check by eye that FLUX kept pose and framing (outline and keypoints must still sit
 on the robot in the photo). With a check_photos.py result the frame is green (ok) or red (rejected).
 
-    uv run scripts/tools/review_sheet.py --run pilot01 --out data/previews/pilot01_review.png
+    uv run --extra data-generation scripts/tools/review_sheet.py --run pilot01 --out data/previews/pilot01_review.png
 """
 
 import argparse

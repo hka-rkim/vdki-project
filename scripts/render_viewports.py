@@ -1,6 +1,6 @@
 """Step 1: render robot viewports + labels with MuJoCo.
 
-    uv run scripts/render_viewports.py --config configs/sim.yaml --run run01
+    uv run --extra data-generation scripts/render_viewports.py --config configs/sim.yaml --run run01
 
 Writes data/viewports/<run>/ (see vdki.dataset). Sample ids are global over all robots,
 so a run can mix robots. Rendering is deterministic for a given config + seed.

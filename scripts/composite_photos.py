@@ -1,10 +1,10 @@
 """Fast MuJoCo background compositing for a viewport run (~0.08 s/image, 0.00 px keypoint shift).
 
 # Perspective-matched Poly Haven industrial halls (default: matches Filament's env + random yaw/hall mix):
-uv run scripts/composite_photos.py --run pilot05 --out pilot05_comp
+uv run --extra data-generation scripts/composite_photos.py --run pilot05 --out pilot05_comp
 
 # Or mix with custom 2D factory/lab background photos:
-uv run scripts/composite_photos.py --run pilot05 --out pilot05_comp --bg-dir data/backgrounds --flat-prob 0.5
+uv run --extra data-generation scripts/composite_photos.py --run pilot05 --bg-dir data/backgrounds --flat-prob 0.5
 """
 
 import argparse
