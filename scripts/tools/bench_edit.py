@@ -14,8 +14,8 @@ from pathlib import Path
 import aiohttp
 
 from vdki import dataset
-from vdki.comfy import ComfyClient, comfy_server, output_size
-from vdki.comfy.photo import edit_workflow
+from vdki.data_generation.image_generation.comfy import ComfyClient, comfy_server, output_size
+from vdki.data_generation.image_generation.comfy.photo import GenerationConfig, edit_workflow
 
 DEFAULT_PROMPT = (
     "Turn <ref_image_0> into a real full-color photograph taken in a modern robotics research lab. "
@@ -39,17 +39,33 @@ async def run(args: argparse.Namespace, address: str) -> None:
             for steps, (out_mp, ref_mp) in runs:
                 w, h = output_size(image, out_mp)
                 # the warm-up uses another seed, otherwise ComfyUI's cache would serve the first timed run
-                wf = edit_workflow(ref, args.prompt, args.seed if steps else args.seed + 1, w, h,
-                                   steps or 4, ref_mp, unet, prefix="bench")
+                wf = edit_workflow(
+                    ref,
+                    args.prompt,
+                    args.seed if steps else args.seed + 1,
+                    (w, h),
+                    GenerationConfig(steps=steps or 4, ref_megapixels=ref_mp, unet=unet, prefix="bench"),
+                )
                 t0 = time.time()
                 png = (await client.run(wf))[0]
                 if steps is None:
                     continue
                 f = out_dir / f"{tag}_{steps}steps_{w}x{h}_ref{ref_mp}.png"
                 f.write_bytes(png)
-                results.append({"model": tag, "steps": steps, "size": f"{w}x{h}", "ref_mp": ref_mp,
-                                "seconds": round(time.time() - t0, 2), "file": str(f.resolve())})
-                print(f"{tag:14} {steps:3} steps  {w}x{h}  ref {ref_mp}  {results[-1]['seconds']:6.2f}s", flush=True)
+                results.append(
+                    {
+                        "model": tag,
+                        "steps": steps,
+                        "size": f"{w}x{h}",
+                        "ref_mp": ref_mp,
+                        "seconds": round(time.time() - t0, 2),
+                        "file": str(f.resolve()),
+                    }
+                )
+                print(
+                    f"{tag:14} {steps:3} steps  {w}x{h}  ref {ref_mp}  {results[-1]['seconds']:6.2f}s",
+                    flush=True,
+                )
     dataset.write_json(out_dir / "bench_results.json", results)
 
 

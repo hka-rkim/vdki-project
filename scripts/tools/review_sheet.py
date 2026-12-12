@@ -9,6 +9,7 @@ import argparse
 
 import cv2
 import numpy as np
+from numpy.typing import NDArray
 from PIL import Image, ImageDraw, ImageFont
 
 from vdki import dataset
@@ -16,7 +17,7 @@ from vdki import dataset
 TILE_H = 360
 
 
-def overlay(im: Image.Image, kps: list, scale: float, mask: np.ndarray) -> Image.Image:
+def overlay(im: Image.Image, kps: list[list[float]], scale: float, mask: NDArray[np.bool_]) -> Image.Image:
     small = cv2.resize(mask.astype(np.uint8), im.size, interpolation=cv2.INTER_NEAREST)
     contours, _ = cv2.findContours(small, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     arr = np.array(im)
@@ -25,7 +26,7 @@ def overlay(im: Image.Image, kps: list, scale: float, mask: np.ndarray) -> Image
     d = ImageDraw.Draw(im)
     pts = [(u * scale, v * scale) for u, v in kps]
     d.line(pts, fill=(0, 220, 255), width=3)
-    for i, (x, y) in enumerate(pts):
+    for x, y in pts:
         d.ellipse([x - 5, y - 5, x + 5, y + 5], fill=(255, 0, 200), outline="black")
     return im
 
@@ -62,10 +63,23 @@ def main() -> None:
         if check.exists():
             c = dataset.read_json(check)
             status = f"rec {c['recall']:.2f} prec {c['precision']:.2f} {'ok' if c['ok'] else 'REJECT'}  "
-            d.rectangle([0, 0, pair.width - 1, pair.height - 1], outline=(0, 160, 0) if c["ok"] else (220, 0, 0), width=4)
-        d.text((4, 2), f"{status}{sid}  {meta['robot']}  {meta.get('mount', {}).get('type', '')}  |  {v['setting'][:60]}",
-               fill="black", font=font)
-        d.text((4, 20), f"{v['lighting']}  |  {v.get('camera', '')}  |  {pmeta['seconds']:.0f} s", fill="black", font=font)
+            d.rectangle(
+                [0, 0, pair.width - 1, pair.height - 1],
+                outline=(0, 160, 0) if c["ok"] else (220, 0, 0),
+                width=4,
+            )
+        d.text(
+            (4, 2),
+            f"{status}{sid}  {meta['robot']}  {meta.get('mount', {}).get('type', '')}  |  {v['setting'][:60]}",
+            fill="black",
+            font=font,
+        )
+        d.text(
+            (4, 20),
+            f"{v['lighting']}  |  {v.get('camera', '')}  |  {pmeta['seconds']:.0f} s",
+            fill="black",
+            font=font,
+        )
         tiles.append(pair)
     if not tiles:
         raise SystemExit(f"no photos in run {args.run}")

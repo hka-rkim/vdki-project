@@ -15,17 +15,27 @@ In both modes:
 
 import functools
 import math
+from dataclasses import dataclass
 from pathlib import Path
 
 import cv2
 import numpy as np
+from numpy.typing import NDArray
 from PIL import Image
 
-from vdki.sim.envmap import CACHE as HDRI_CACHE
+from vdki.data_generation.environment import CACHE as HDRI_CACHE
+from vdki.dataset.models import Camera
+
+FLIP_PROBABILITY = 0.5
+MIN_FLOOR_DEPTH_M = 0.05
+MAX_FLOOR_DEPTH_M = 18.0
+MIN_FLOOR_PIXELS = 500
+MIN_BRIGHT_PIXELS = 50
+SHADOW_THRESHOLD = 0.90
 
 
 @functools.lru_cache(maxsize=16)
-def load_panorama(path: str, max_width: int = 4096) -> np.ndarray:
+def load_panorama(path: str, max_width: int = 4096) -> NDArray[np.uint8]:
     """Load an equirectangular RGB panorama (resized to at most `max_width` px wide for fast remapping)."""
     bgr = cv2.imread(path, cv2.IMREAD_COLOR)
     if bgr is None:
@@ -33,7 +43,7 @@ def load_panorama(path: str, max_width: int = 4096) -> np.ndarray:
     h, w = bgr.shape[:2]
     if w > max_width:
         bgr = cv2.resize(bgr, (max_width, max_width // 2), interpolation=cv2.INTER_AREA)
-    return cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+    return cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB).astype(np.uint8, copy=False)
 
 
 def list_cached_panoramas(hdri_dir: Path = HDRI_CACHE) -> list[Path]:
@@ -41,7 +51,7 @@ def list_cached_panoramas(hdri_dir: Path = HDRI_CACHE) -> list[Path]:
     return sorted(hdri_dir.glob("*.jpg"))
 
 
-def project_panorama(pano_rgb: np.ndarray, camera: dict, yaw_offset_deg: float = 0.0) -> np.ndarray:
+def project_panorama(pano_rgb: NDArray[np.uint8], camera: Camera, yaw_offset_deg: float = 0.0) -> NDArray[np.uint8]:
     """Project an equirectangular panorama through MuJoCo's exact camera frustum (world z-up)."""
     w, h = camera["image_size"]
     fwd = np.asarray(camera["forward"], dtype=np.float32)
@@ -51,8 +61,8 @@ def project_panorama(pano_rgb: np.ndarray, camera: dict, yaw_offset_deg: float =
 
     u = (np.arange(w, dtype=np.float32) + 0.5) / w
     v = (np.arange(h, dtype=np.float32) + 0.5) / h
-    xn = (f["center"] - f["width"]) + u * (2.0 * f["width"])       # (W,)
-    yn = f["top"] - v * (f["top"] - f["bottom"])                   # (H,)
+    xn = (f["center"] - f["width"]) + u * (2.0 * f["width"])  # (W,)
+    yn = f["top"] - v * (f["top"] - f["bottom"])  # (H,)
     xn_grid, yn_grid = np.meshgrid(xn, yn)
 
     near = float(f["near"])
@@ -66,11 +76,12 @@ def project_panorama(pano_rgb: np.ndarray, camera: dict, yaw_offset_deg: float =
     ph, pw = pano_rgb.shape[:2]
     mx = ((0.5 - lon / (2.0 * np.pi)) % 1.0) * pw
     my = np.clip((0.5 - lat / np.pi) * ph, 0.0, ph - 1.001)
-    return cv2.remap(pano_rgb, mx.astype(np.float32), my.astype(np.float32),
-                     cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
+    return cv2.remap(
+        pano_rgb, mx.astype(np.float32), my.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP
+    ).astype(np.uint8, copy=False)
 
 
-def sample_flat_background(bg_paths: list[Path], size: tuple[int, int], rng: np.random.Generator) -> np.ndarray:
+def sample_flat_background(bg_paths: list[Path], size: tuple[int, int], rng: np.random.Generator) -> NDArray[np.uint8]:
     """Randomly crop & optionally horizontally flip a 2D background photo to `(width, height)`."""
     w, h = size
     path = bg_paths[int(rng.integers(len(bg_paths)))]
@@ -83,14 +94,18 @@ def sample_flat_background(bg_paths: list[Path], size: tuple[int, int], rng: np.
     resized = cv2.resize(img, (nw, nh), interpolation=cv2.INTER_AREA if scale < 1 else cv2.INTER_LINEAR)
     x0 = int(rng.integers(0, max(1, nw - w + 1)))
     y0 = int(rng.integers(0, max(1, nh - h + 1)))
-    crop = resized[y0:y0 + h, x0:x0 + w]
-    if rng.random() < 0.5:
+    crop = resized[y0 : y0 + h, x0 : x0 + w]
+    if rng.random() < FLIP_PROBABILITY:
         crop = np.ascontiguousarray(crop[:, ::-1])
-    return crop
+    return crop.astype(np.uint8, copy=False)
 
 
-def extract_floor_shadow(vp_rgb: np.ndarray, keep: np.ndarray, depth: np.ndarray | None = None,
-                         min_shadow: float = 0.35) -> np.ndarray:
+def extract_floor_shadow(
+    vp_rgb: NDArray[np.uint8],
+    keep: NDArray[np.bool_],
+    depth: NDArray[np.float32] | None = None,
+    min_shadow: float = 0.35,
+) -> NDArray[np.float32]:
     """Extract MuJoCo's soft 3D shadow cast onto the grey floor plane as a multiplier in [min_shadow, 1.0].
     Fits a smooth 2D quadratic surface to the bright (unshadowed) floor pixels so Filament's specular floor
     highlight does not bias the shadow estimate."""
@@ -98,12 +113,11 @@ def extract_floor_shadow(vp_rgb: np.ndarray, keep: np.ndarray, depth: np.ndarray
     luma = cv2.cvtColor(vp_rgb, cv2.COLOR_RGB2GRAY).astype(np.float32) / 255.0
 
     # Identify floor pixels (finite depth close enough to belong to the ground plane, outside robot+mount)
+    is_floor = ~keep
     if depth is not None:
-        is_floor = (~keep) & np.isfinite(depth) & (depth > 0.05) & (depth < 18.0)
-    else:
-        is_floor = ~keep
+        is_floor &= np.isfinite(depth) & (depth > MIN_FLOOR_DEPTH_M) & (depth < MAX_FLOOR_DEPTH_M)
 
-    if is_floor.sum() < 500:
+    if is_floor.sum() < MIN_FLOOR_PIXELS:
         return np.ones((h, w), dtype=np.float32)
 
     # Fit smooth 2D quadratic to the upper 55% brightest floor pixels (unshadowed floor + specular gradient)
@@ -114,22 +128,21 @@ def extract_floor_shadow(vp_rgb: np.ndarray, keep: np.ndarray, depth: np.ndarray
     vals = luma_s[floor_s]
     thresh = float(np.percentile(vals, 45))
     bright = floor_s & (luma_s >= thresh)
-    if bright.sum() < 50:
+    if bright.sum() < MIN_BRIGHT_PIXELS:
         return np.ones((h, w), dtype=np.float32)
 
     yy, xx = np.mgrid[0:small_h, 0:small_w].astype(np.float32)
     xn, yn = xx / small_w - 0.5, yy / small_h - 0.5
     xb, yb, zb = xn[bright], yn[bright], luma_s[bright]
-    A = np.column_stack([np.ones_like(xb), xb, yb, xb * xb, xb * yb, yb * yb])
-    coef, *_ = np.linalg.lstsq(A, zb, rcond=None)
-    ref_s = (coef[0] + coef[1] * xn + coef[2] * yn
-             + coef[3] * xn * xn + coef[4] * xn * yn + coef[5] * yn * yn)
+    design = np.column_stack([np.ones_like(xb), xb, yb, xb * xb, xb * yb, yb * yb])
+    coef, *_ = np.linalg.lstsq(design, zb, rcond=None)
+    ref_s = coef[0] + coef[1] * xn + coef[2] * yn + coef[3] * xn * xn + coef[4] * xn * yn + coef[5] * yn * yn
     ref = cv2.resize(ref_s.astype(np.float32), (w, h), interpolation=cv2.INTER_LINEAR)
     ref = np.maximum(ref, 0.08)
 
     ratio = np.where(is_floor, luma / ref, 1.0)
-    # Suppress faint MuJoCo grid lines (tiny dips > 0.90) and keep genuine cast shadows
-    ratio = np.where(ratio > 0.90, 1.0, ratio / 0.90)
+    # Suppress faint MuJoCo grid lines (tiny dips > SHADOW_THRESHOLD) and keep genuine cast shadows
+    ratio = np.where(ratio > SHADOW_THRESHOLD, 1.0, ratio / SHADOW_THRESHOLD)
     shadow = np.clip(ratio, min_shadow, 1.0).astype(np.float32)
     # Limit shadow cleanly to a plausible vicinity of the robot+mount so distant floor artifacts cannot darken walls
     dist = cv2.distanceTransform((~keep).astype(np.uint8), cv2.DIST_L2, 5)
@@ -140,8 +153,9 @@ def extract_floor_shadow(vp_rgb: np.ndarray, keep: np.ndarray, depth: np.ndarray
     return cv2.GaussianBlur(shadow, (7, 7), 1.8)
 
 
-def harmonize_foreground(fg_rgb: np.ndarray, bg_rgb: np.ndarray, keep: np.ndarray,
-                         strength: float = 0.28) -> np.ndarray:
+def harmonize_foreground(
+    fg_rgb: NDArray[np.uint8], bg_rgb: NDArray[np.uint8], keep: NDArray[np.bool_], strength: float = 0.28
+) -> NDArray[np.uint8]:
     """Gently pull robot+mount ambient tint and exposure toward the background's lighting."""
     if strength <= 0.0 or not keep.any():
         return fg_rgb
@@ -161,28 +175,37 @@ def harmonize_foreground(fg_rgb: np.ndarray, bg_rgb: np.ndarray, keep: np.ndarra
     return adjusted.astype(np.uint8)
 
 
-def composite_viewport(vp_rgb: np.ndarray, mask: np.ndarray, mount_mask: np.ndarray | None,
-                       depth: np.ndarray | None, camera: dict,
-                       bg_rgb: np.ndarray,
-                       shadow_strength: float = 0.85,
-                       harmonize: float = 0.28,
-                       noise_std: float = 2.0,
-                       rng: np.random.Generator | None = None) -> np.ndarray:
+@dataclass(frozen=True)
+class CompositeConfig:
+    shadow_strength: float = 0.85
+    harmonize: float = 0.28
+    noise_std: float = 2.0
+
+
+def composite_viewport(
+    vp_rgb: NDArray[np.uint8],
+    mask: NDArray[np.bool_],
+    mount_mask: NDArray[np.bool_] | None,
+    depth: NDArray[np.float32] | None,
+    bg_rgb: NDArray[np.uint8],
+    config: CompositeConfig,
+    rng: np.random.Generator | None = None,
+) -> NDArray[np.uint8]:
     """Composite robot (+ mount) onto `bg_rgb` with transferred 3D contact shadows and soft anti-aliased edge."""
     keep = mask if mount_mask is None else (mask | mount_mask)
     bg = bg_rgb.astype(np.float32)
 
-    if shadow_strength > 0.0:
+    if config.shadow_strength > 0.0:
         shadow = extract_floor_shadow(vp_rgb, keep, depth)
-        shadow = 1.0 - shadow_strength * (1.0 - shadow)
+        shadow = 1.0 - config.shadow_strength * (1.0 - shadow)
         bg = bg * shadow[..., None]
 
-    fg = harmonize_foreground(vp_rgb, bg.astype(np.uint8), keep, strength=harmonize).astype(np.float32)
+    fg = harmonize_foreground(vp_rgb, bg.astype(np.uint8), keep, strength=config.harmonize).astype(np.float32)
 
     # Crisp 1 px anti-aliased alpha edge strictly on the silhouette (zero halo, 0 px shift)
     alpha = cv2.GaussianBlur(keep.astype(np.float32), (3, 3), 0.6)[..., None]
     out = fg * alpha + bg * (1.0 - alpha)
 
-    if noise_std > 0.0 and rng is not None:
-        out = out + rng.normal(0.0, noise_std, out.shape).astype(np.float32)
+    if config.noise_std > 0.0 and rng is not None:
+        out = out + rng.normal(0.0, config.noise_std, out.shape).astype(np.float32)
     return np.clip(out, 0.0, 255.0).astype(np.uint8)

@@ -1,4 +1,4 @@
-"""Step 3: check that every photo of a run still matches its viewport (see vdki.quality).
+"""Step 3: check that every photo of a run still matches its viewport.
 
     uv run scripts/check_photos.py --run pilot02
 
@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image
 
 from vdki import dataset
-from vdki.quality import AlignmentChecker, background_flatness, compare
+from vdki.data_generation.image_generation.quality import AlignmentChecker, background_flatness, compare
 
 
 def main() -> None:
@@ -49,16 +49,32 @@ def main() -> None:
         flat = background_flatness(photo, mask | mount if mount is not None else mask)
         aligned = a.ok(args.min_recall, args.min_precision)
         ok = aligned and flat <= args.max_flat
-        dataset.write_json(pf["check"], {"recall": round(a.recall, 4), "precision": round(a.precision, 4),
-                                         "iou": round(a.iou, 4), "centroid_shift": round(a.centroid_shift, 1),
-                                         "background_flat": round(flat, 3), "aligned": aligned,
-                                         "min_recall": args.min_recall, "min_precision": args.min_precision,
-                                         "max_flat": args.max_flat, "ok": ok})
+        dataset.write_json(
+            pf["check"],
+            {
+                "recall": round(a.recall, 4),
+                "precision": round(a.precision, 4),
+                "iou": round(a.iou, 4),
+                "centroid_shift": round(a.centroid_shift, 1),
+                "background_flat": round(flat, 3),
+                "aligned": aligned,
+                "min_recall": args.min_recall,
+                "min_precision": args.min_precision,
+                "max_flat": args.max_flat,
+                "ok": ok,
+            },
+        )
         n, n_ok = n + 1, n_ok + ok
-        print(f"{sid}  recall {a.recall:.2f}  precision {a.precision:.2f}  IoU {a.iou:.2f}  "
-              f"shift {a.centroid_shift:5.1f}px  flat {flat:.2f}  {'ok' if ok else 'REJECT'}", flush=True)
-    print(f"{n_ok}/{n} photos ok (recall >= {args.min_recall}, precision >= {args.min_precision}, "
-          f"background flat <= {args.max_flat})")
+        print(
+            f"{sid}  recall {a.recall:.2f}  precision {a.precision:.2f}  IoU {a.iou:.2f}  "
+            f"shift {a.centroid_shift:5.1f}px  flat {flat:.2f}  {'ok' if ok else 'REJECT'}",
+            flush=True,
+        )
+    print(
+        f"{n_ok}/{n} photos ok (recall >= {args.min_recall}, precision >= {args.min_precision}, "
+        f"background flat <= {args.max_flat})"
+    )
+
 
 if __name__ == "__main__":
     main()

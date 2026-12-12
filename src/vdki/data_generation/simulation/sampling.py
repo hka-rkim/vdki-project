@@ -4,13 +4,31 @@ import math
 
 import mujoco
 import numpy as np
+from numpy.typing import NDArray
 
-from vdki.sim.robots import Robot
+from vdki.data_generation.simulation.config import (
+    CameraSettings,
+    JointSettings,
+    MountSettings,
+    ToolSettings,
+)
+from vdki.data_generation.simulation.robots.robot import Robot
+from vdki.dataset.models import CameraSampling, Mount, Tool
+
+from .robots.robot import SEVEN_AXIS
 
 DEFAULT_FOVY = 45.0
 
 
-def joint_limits(robot: Robot, cfg: dict) -> tuple[np.ndarray, np.ndarray]:
+def _bounds(interval: list[float]) -> tuple[float, float]:
+    """Require a lower and upper bound in YAML sampling intervals."""
+    low, high = interval
+    if low > high:
+        raise ValueError(f"Invalid sampling interval {interval}")
+    return low, high
+
+
+def joint_limits(robot: Robot, cfg: JointSettings) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """Joint limits clipped to +-max_abs (turning a wrist by more than 180 deg looks the same in the image,
     and makes the angle label ambiguous) and kept `margin` (fraction of the range) away from the stops."""
     lo = np.maximum(robot.joint_ranges[:, 0], -cfg["max_abs"])
@@ -19,7 +37,7 @@ def joint_limits(robot: Robot, cfg: dict) -> tuple[np.ndarray, np.ndarray]:
     return lo + pad, hi - pad
 
 
-def sample_joints(rng: np.random.Generator, robot: Robot, cfg: dict) -> tuple[np.ndarray, str]:
+def sample_joints(rng: np.random.Generator, robot: Robot, cfg: JointSettings) -> tuple[NDArray[np.float64], str]:
     """Joint angles and the mode they came from.
     "typical" (probability cfg["typical_fraction"]): poses like in production -- shoulder/elbow from the middle
       part of their range, wrist roll joints (J4, J6) and wrist bend (J5) only moderately turned.
@@ -30,8 +48,8 @@ def sample_joints(rng: np.random.Generator, robot: Robot, cfg: dict) -> tuple[np
     t = cfg["typical"]
     lo_t, hi_t = lo.copy(), hi.copy()
     # 6-axis: pitch=(J2,J3,J5), roll=(J4,J6); 7-axis (Panda/iiwa): pitch=(J2,J4,J6), roll=(J3,J5,J7)
-    pitch_idx = (1, 3, 5) if len(lo) >= 7 else (1, 2, 4)
-    roll_idx = (2, 4, 6) if len(lo) >= 7 else (3, 5)
+    pitch_idx = (1, 3, 5) if len(lo) >= SEVEN_AXIS else (1, 2, 4)
+    roll_idx = (2, 4, 6) if len(lo) >= SEVEN_AXIS else (3, 5)
     for j in pitch_idx:
         if j < len(lo):
             c, half = (lo[j] + hi[j]) / 2, (hi[j] - lo[j]) / 2 * t["central"]
@@ -42,7 +60,7 @@ def sample_joints(rng: np.random.Generator, robot: Robot, cfg: dict) -> tuple[np
     return rng.uniform(lo_t, hi_t), "typical"
 
 
-def sample_mount(rng: np.random.Generator, robot: Robot, cfg: dict) -> dict:
+def sample_mount(rng: np.random.Generator, robot: Robot, cfg: MountSettings) -> Mount:
     """What the robot stands on: floor, base plate, stepped rectangular/cylindrical pedestal, or (small robots)
     an industrial aluminum-profile workbench. Small robots (reach <= table.max_reach) use `small_weights`."""
     is_small = robot.reach <= cfg["table"]["max_reach"]
@@ -65,26 +83,40 @@ def sample_mount(rng: np.random.Generator, robot: Robot, cfg: dict) -> dict:
         return {"type": "floor"}
     if kind == "plate":
         c = cfg["plate"]
-        return {"type": "plate", "height": float(rng.uniform(*c["height"])), "rgb": rgb,
-                "half_xy": (f * rng.uniform(*c["scale"], size=2)).tolist()}
+        return {
+            "type": "plate",
+            "height": float(rng.uniform(*_bounds(c["height"]))),
+            "rgb": rgb,
+            "half_xy": (f * rng.uniform(*_bounds(c["scale"]), size=2)).tolist(),
+        }
     if kind == "pedestal":
         c = cfg["pedestal"]
-        h = rng.uniform(*c["height"]) * min(1.0, max(0.45, robot.reach / 1.5))
-        return {"type": "pedestal", "height": float(h), "rgb": rgb,
-                "half_xy": (f * rng.uniform(*c["scale"], size=2)).tolist()}
+        h = rng.uniform(*_bounds(c["height"])) * min(1.0, max(0.45, robot.reach / 1.5))
+        return {
+            "type": "pedestal",
+            "height": float(h),
+            "rgb": rgb,
+            "half_xy": (f * rng.uniform(*_bounds(c["scale"]), size=2)).tolist(),
+        }
     if kind == "pedestal_round":
         c = cfg.get("pedestal_round", cfg["pedestal"])
-        h = rng.uniform(*c["height"]) * min(1.0, max(0.55, robot.reach / 1.5))
-        r = float(f * rng.uniform(*c["scale"]))
+        h = rng.uniform(*_bounds(c["height"])) * min(1.0, max(0.55, robot.reach / 1.5))
+        r = float(f * rng.uniform(*_bounds(c["scale"])))
         return {"type": "pedestal_round", "height": float(h), "radius": r, "rgb": rgb}
     c = cfg["table"]
-    half = np.array([rng.uniform(*c["half_x"]), rng.uniform(*c["half_y"])])
-    offset = rng.uniform(-1, 1, 2) * np.maximum(half - f - 0.04, 0)          # robot somewhere on the workbench
-    return {"type": "table", "height": float(rng.uniform(*c["height"])), "thickness": float(c["thickness"]),
-            "half_xy": half.tolist(), "offset_xy": offset.tolist(), "rgb": rgb}
+    half = np.array([rng.uniform(*_bounds(c["half_x"])), rng.uniform(*_bounds(c["half_y"]))])
+    offset = rng.uniform(-1, 1, 2) * np.maximum(half - f - 0.04, 0)  # robot somewhere on the workbench
+    return {
+        "type": "table",
+        "height": float(rng.uniform(*_bounds(c["height"]))),
+        "thickness": float(c["thickness"]),
+        "half_xy": half.tolist(),
+        "offset_xy": offset.tolist(),
+        "rgb": rgb,
+    }
 
 
-def sample_tool(rng: np.random.Generator, robot: Robot, cfg: dict | None) -> dict:
+def sample_tool(rng: np.random.Generator, robot: Robot, cfg: ToolSettings | None) -> Tool:
     """Sample an optional flange gripper / end-effector (real SimReady CAD grippers or procedural tools)."""
     if robot.has_builtin_tool:
         return {"type": "builtin"}
@@ -96,7 +128,7 @@ def sample_tool(rng: np.random.Generator, robot: Robot, cfg: dict | None) -> dic
     elif not is_small and "big_weights" in cfg:
         weights = cfg["big_weights"]
     else:
-        weights = cfg.get("weights")
+        weights = cfg.get("weights", {})
     if not weights:
         return {"type": "none"}
     names = list(weights)
@@ -114,13 +146,15 @@ def sample_tool(rng: np.random.Generator, robot: Robot, cfg: dict | None) -> dic
     scale = float(np.clip(robot.reach * rng.uniform(0.065, 0.095), 0.045, 0.16))
     colours = cfg.get("colours", [[0.18, 0.20, 0.23], [0.28, 0.30, 0.33], [0.12, 0.12, 0.14], [0.16, 0.26, 0.42]])
     rgb = [float(c) for c in colours[rng.integers(len(colours))]]
-    out = {"type": kind, "scale": round(scale, 4), "rgb": rgb}
+    out: Tool = {"type": kind, "scale": round(scale, 4), "rgb": rgb}
     if kind == "parallel_gripper":
         out["opening"] = round(float(rng.uniform(0.25, 0.50)), 3)
     return out
 
 
-def sample_camera(rng: np.random.Generator, robot: Robot, cfg: dict) -> tuple[mujoco.MjvCamera, dict]:
+def sample_camera(
+    rng: np.random.Generator, robot: Robot, cfg: CameraSettings
+) -> tuple[mujoco.MjvCamera, CameraSampling]:
     """Free camera looking at the robot, plus a description of how it was chosen.
     Two modes:
       "eye"   (probability cfg["eye_fraction"]): a person or tripod camera at `eye_height` metres above the
@@ -135,22 +169,22 @@ def sample_camera(rng: np.random.Generator, robot: Robot, cfg: dict) -> tuple[mu
     size = max(np.linalg.norm(pts.max(0) - pts.min(0)), 0.3)
     floor_z = -robot.mount.get("height", 0.0)
 
-    fovy = float(rng.uniform(*cfg["fovy"]))
+    fovy = float(rng.uniform(*_bounds(cfg["fovy"])))
     robot.model.vis.global_.fovy = fovy
     zoom = math.tan(math.radians(DEFAULT_FOVY / 2)) / math.tan(math.radians(fovy / 2))
 
     cam = mujoco.MjvCamera()
     cam.type = mujoco.mjtCamera.mjCAMERA_FREE
     cam.lookat[:] = center + rng.uniform(-1, 1, 3) * cfg["lookat_jitter"] * size
-    cam.azimuth = rng.uniform(*cfg["azimuth"])
-    cam.distance = rng.uniform(*cfg["distance"]) * size * zoom
+    cam.azimuth = rng.uniform(*_bounds(cfg["azimuth"]))
+    cam.distance = rng.uniform(*_bounds(cfg["distance"])) * size * zoom
     mode = "eye" if rng.random() < cfg["eye_fraction"] else "angle"
     if mode == "eye":
-        eye_z = floor_z + rng.uniform(*cfg["eye_height"])
+        eye_z = floor_z + rng.uniform(*_bounds(cfg["eye_height"]))
         s = np.clip((eye_z - cam.lookat[2]) / cam.distance, -1, 1)
-        elevation = -math.degrees(math.asin(s))       # MuJoCo: negative elevation = camera above, looking down
+        elevation = -math.degrees(math.asin(s))  # MuJoCo: negative elevation = camera above, looking down
     else:
-        elevation = rng.uniform(*cfg["elevation"])
+        elevation = rng.uniform(*_bounds(cfg["elevation"]))
     lo_el, hi_el = cfg["elevation_clip"]
     if cfg.get("horizon_in_frame", False):
         # Keep the horizon inside the upper portion of the frame so diffusion outpainting matches room perspective.
@@ -162,6 +196,10 @@ def sample_camera(rng: np.random.Generator, robot: Robot, cfg: dict) -> tuple[mu
     eye = cam.lookat[2] - cam.distance * math.sin(math.radians(elevation))
     if eye < floor_z + min_eye:
         cam.elevation = -math.degrees(math.asin(np.clip((floor_z + min_eye - cam.lookat[2]) / cam.distance, -1, 1)))
-    info = {"mode": mode, "fovy_deg": fovy, "elevation_deg": float(cam.elevation),
-            "height_above_floor": float(cam.lookat[2] - cam.distance * math.sin(math.radians(cam.elevation)) - floor_z)}
+    info: CameraSampling = {
+        "mode": mode,
+        "fovy_deg": fovy,
+        "elevation_deg": float(cam.elevation),
+        "height_above_floor": float(cam.lookat[2] - cam.distance * math.sin(math.radians(cam.elevation)) - floor_z),
+    }
     return cam, info

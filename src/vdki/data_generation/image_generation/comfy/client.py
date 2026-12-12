@@ -3,13 +3,23 @@
 import json
 import time
 import uuid
+from http import HTTPStatus
 from pathlib import Path
+from typing import TypedDict
 
 import aiohttp
 
 
+class Node(TypedDict):
+    class_type: str
+    inputs: dict[str, object]
+
+
+type Workflow = dict[str, Node]
+
+
 class ComfyClient:
-    def __init__(self, session: aiohttp.ClientSession, address: str = "127.0.0.1:8188", verbose: bool = True):
+    def __init__(self, session: aiohttp.ClientSession, address: str = "127.0.0.1:8188", verbose: bool = True) -> None:
         self.s = session
         self.address = address
         self.verbose = verbose
@@ -27,13 +37,13 @@ class ComfyClient:
         r.raise_for_status()
         return (await r.json())["name"]
 
-    async def run(self, workflow: dict) -> list[bytes]:
+    async def run(self, workflow: Workflow) -> list[bytes]:
         """Queue an API-format workflow, wait for it, return the PNG bytes of all output images."""
         client_id = str(uuid.uuid4())
         t0 = time.time()
         async with self.s.ws_connect(f"ws://{self.address}/ws?clientId={client_id}") as ws:
             r = await self.s.post(f"http://{self.address}/prompt", json={"prompt": workflow, "client_id": client_id})
-            if r.status != 200:
+            if r.status != HTTPStatus.OK:
                 raise RuntimeError(f"ComfyUI rejected the workflow: {await r.text()}")
             prompt_id = (await r.json())["prompt_id"]
             async for msg in ws:

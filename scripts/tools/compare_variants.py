@@ -11,6 +11,7 @@ import argparse
 
 import cv2
 import numpy as np
+from numpy.typing import NDArray
 from PIL import Image, ImageDraw, ImageFont
 
 from vdki import dataset
@@ -18,7 +19,13 @@ from vdki import dataset
 TILE_W, TILE_H = 480, 360
 
 
-def tile(img: Image.Image, mask: np.ndarray | None, title: str, frame: tuple | None, font) -> Image.Image:
+def tile(
+    img: Image.Image,
+    mask: NDArray[np.bool_] | None,
+    title: str,
+    frame: tuple[int, int, int] | None,
+    font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+) -> Image.Image:
     im = np.array(img.convert("RGB").resize((TILE_W, TILE_H)))
     if mask is not None:
         small = cv2.resize(mask.astype(np.uint8), (TILE_W, TILE_H), interpolation=cv2.INTER_NEAREST)
@@ -68,8 +75,8 @@ def main() -> None:
     cols = 1 + len(args.photos)
     sheet = Image.new("RGB", (cols * (TILE_W + 4), len(rows) * (TILE_H + 4)), "white")
     for r, row in enumerate(rows):
-        for c, t in enumerate(row):
-            sheet.paste(t, (c * (TILE_W + 4), r * (TILE_H + 4)))
+        for col, t in enumerate(row):
+            sheet.paste(t, (col * (TILE_W + 4), r * (TILE_H + 4)))
     sheet.save(args.out)
     for v, (ok, n) in stats.items():
         print(f"{v}: {ok}/{n} ok")

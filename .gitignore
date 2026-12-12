@@ -16,3 +16,12 @@ lightning_logs/
 
 # OS
 .DS_Store
+
+# Lokale Prüfungen und Modellgewichte
+.mypy_cache/
+.import_linter_cache/
+*.ckpt
+*.pt
+*.pth
+*.safetensors
+.env

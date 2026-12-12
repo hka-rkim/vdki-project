@@ -25,9 +25,13 @@ Borderline poses inside the dead-zones (pitch 5°..10° or elbow bend 12°..20°
 """
 
 import math
-from typing import Any
 
 import numpy as np
+from numpy.typing import NDArray
+
+from .models import PoseLabels
+
+MIN_LINK_LENGTH = 1e-8
 
 LABEL_TO_ID = {"none": 0, "up": 1, "down": 2}
 ID_TO_LABEL = {v: k for k, v in LABEL_TO_ID.items()}
@@ -45,7 +49,7 @@ ALL_CLASS_COMBOS: list[tuple[str, str]] = [
 ]
 
 
-def link_pitch_deg(vec: np.ndarray) -> float:
+def link_pitch_deg(vec: NDArray[np.float64]) -> float:
     """Elevation angle of a 3D link vector relative to the horizontal xy-plane, in [-90, +90] degrees.
     Positive = pointing up (+z), negative = pointing down (-z)."""
     v = np.asarray(vec, dtype=float)
@@ -55,32 +59,34 @@ def link_pitch_deg(vec: np.ndarray) -> float:
     return float(math.degrees(math.atan2(v[2], horiz)))
 
 
-def bend_angle_deg(v_in: np.ndarray, v_out: np.ndarray) -> float:
+def bend_angle_deg(v_in: NDArray[np.float64], v_out: NDArray[np.float64]) -> float:
     """Joint bend angle in [0, 180] degrees: 0° = straight collinear continuation, 90° = right-angle bend."""
     a = np.asarray(v_in, dtype=float)
     b = np.asarray(v_out, dtype=float)
     na, nb = float(np.linalg.norm(a)), float(np.linalg.norm(b))
-    if na < 1e-8 or nb < 1e-8:
+    if na < MIN_LINK_LENGTH or nb < MIN_LINK_LENGTH:
         return 0.0
     cos_a = float(np.clip(np.dot(a, b) / (na * nb), -1.0, 1.0))
     return float(math.degrees(math.acos(cos_a)))
 
 
-def label_pose(keypoints_3d: np.ndarray | list,
-               forearm_end_3d: np.ndarray | list | None = None,
-               flange_dir_3d: np.ndarray | list | None = None,
-               neutral_max_deg: float = 5.0,
-               active_min_deg: float = 10.0,
-               elbow_bend_neutral: float = 12.0,
-               elbow_bend_active: float = 20.0) -> dict[str, Any]:
+def label_pose(
+    keypoints_3d: NDArray[np.float64] | list[list[float]],
+    forearm_end_3d: NDArray[np.float64] | list[float] | None = None,
+    flange_dir_3d: NDArray[np.float64] | list[float] | None = None,
+    neutral_max_deg: float = 5.0,
+    active_min_deg: float = 10.0,
+    elbow_bend_neutral: float = 12.0,
+    elbow_bend_active: float = 20.0,
+) -> PoseLabels:
     """Compute RKIM static pose labels from the 5 semantic 3D keypoints (shape (5, 3))."""
     kp = np.asarray(keypoints_3d, dtype=float)
     if kp.shape != (5, 3):
         raise ValueError(f"Expected 5 semantic 3D keypoints with shape (5, 3), got {kp.shape}")
 
     f_end = kp[3] if forearm_end_3d is None else np.asarray(forearm_end_3d, dtype=float)
-    v_upper = kp[2] - kp[1]          # shoulder -> elbow
-    v_fore = f_end - kp[2]           # elbow -> forearm_end (J4 on offset cobots, J5/J6 otherwise)
+    v_upper = kp[2] - kp[1]  # shoulder -> elbow
+    v_fore = f_end - kp[2]  # elbow -> forearm_end (J4 on offset cobots, J5/J6 otherwise)
     v_flange = (kp[4] - kp[3]) if flange_dir_3d is None else np.asarray(flange_dir_3d, dtype=float)
 
     upper_pitch = link_pitch_deg(v_upper)
@@ -147,7 +153,7 @@ def label_pose(keypoints_3d: np.ndarray | list,
     }
 
 
-def short_label_text(pose_labels: dict[str, Any]) -> str:
+def short_label_text(pose_labels: PoseLabels) -> str:
     """Compact human-readable German label string for previews & inspection sheets."""
     parts = []
     if pose_labels["elbow"] == "up":

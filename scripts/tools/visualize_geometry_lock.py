@@ -9,6 +9,7 @@ import argparse
 
 import cv2
 import numpy as np
+from numpy.typing import NDArray
 from PIL import Image, ImageDraw, ImageFont
 
 from vdki import dataset
@@ -21,18 +22,18 @@ GAP = 6
 KP_COLORS = [(255, 60, 60), (255, 165, 0), (255, 255, 0), (0, 220, 255), (255, 0, 255)]
 
 COLUMNS = [
-    ("d00",                  "FLUX 3 Sweep",      "robot=0.00 (0/16 Steps, Outpaint)"),
-    ("d75",                  "FLUX 3 Sweep",      "robot=0.75 (2/16 Steps, tight)"),
-    ("d85",                  "FLUX 3 Sweep",      "robot=0.85 (4/16 Steps, tight)"),
-    ("d92",                  "FLUX 3 Sweep",      "robot=0.92 (6/16 Steps, tight)"),
-    ("a3_065",               "FLUX 3 Baseline",   "A3: robot=0.65 (1/16 + erode)"),
-    ("outpaint_relight",     "FLUX 3 Two-Pass",   "Outpaint 0.00 + Relight 0.45"),
-    ("zimage_depth_inpaint", "ControlNet Lock",   "Z-Image Depth + Native Inpaint"),
-    ("zimage_depth_diff",    "ControlNet Lock",   "Z-Image Depth + Diff 0.65 (3/8)"),
+    ("d00", "FLUX 3 Sweep", "robot=0.00 (0/16 Steps, Outpaint)"),
+    ("d75", "FLUX 3 Sweep", "robot=0.75 (2/16 Steps, tight)"),
+    ("d85", "FLUX 3 Sweep", "robot=0.85 (4/16 Steps, tight)"),
+    ("d92", "FLUX 3 Sweep", "robot=0.92 (6/16 Steps, tight)"),
+    ("a3_065", "FLUX 3 Baseline", "A3: robot=0.65 (1/16 + erode)"),
+    ("outpaint_relight", "FLUX 3 Two-Pass", "Outpaint 0.00 + Relight 0.45"),
+    ("zimage_depth_inpaint", "ControlNet Lock", "Z-Image Depth + Native Inpaint"),
+    ("zimage_depth_diff", "ControlNet Lock", "Z-Image Depth + Diff 0.65 (3/8)"),
 ]
 
 
-def load_font(size: int):
+def load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     for p in (
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
         "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
@@ -44,7 +45,9 @@ def load_font(size: int):
     return ImageFont.load_default(size=size)
 
 
-def draw_overlays(im: np.ndarray, mask: np.ndarray, kps: np.ndarray, orig_wh: tuple[int, int]) -> np.ndarray:
+def draw_overlays(
+    im: NDArray[np.uint8], mask: NDArray[np.bool_], kps: NDArray[np.float64], orig_wh: tuple[int, int]
+) -> NDArray[np.uint8]:
     h, w = im.shape[:2]
     small_mask = cv2.resize(mask.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST)
     contours, _ = cv2.findContours(small_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
@@ -57,14 +60,9 @@ def draw_overlays(im: np.ndarray, mask: np.ndarray, kps: np.ndarray, orig_wh: tu
     return im
 
 
-def build_grid(run_name: str, ids: list[str], cols: list[tuple[str, str, str]], out_path: str,
-               annotate: bool) -> dict:
-    font_title = load_font(17)
-    font_sub = load_font(13)
-    font_bar = load_font(13)
-
+def collect_stats(run_name: str, ids: list[str], cols: list[tuple[str, str, str]]) -> dict[str, dict[str, float]]:
     # Pre-collect aggregate metrics per variant
-    stats = {}
+    stats: dict[str, dict[str, float]] = {}
     for var, _, _ in cols:
         recs, precs, ious, shifts, flats, secs = [], [], [], [], [], []
         ok_cnt = 0
@@ -83,7 +81,8 @@ def build_grid(run_name: str, ids: list[str], cols: list[tuple[str, str, str]], 
                 if "seconds" in m:
                     secs.append(m["seconds"])
         stats[var] = {
-            "ok": ok_cnt, "n": len(recs),
+            "ok": ok_cnt,
+            "n": len(recs),
             "recall": float(np.mean(recs)) if recs else 0.0,
             "precision": float(np.mean(precs)) if precs else 0.0,
             "iou": float(np.mean(ious)) if ious else 0.0,
@@ -92,11 +91,22 @@ def build_grid(run_name: str, ids: list[str], cols: list[tuple[str, str, str]], 
             "sec": float(np.mean(secs)) if secs else 0.0,
         }
 
+    return stats
+
+
+def build_grid(
+    run_name: str, ids: list[str], cols: list[tuple[str, str, str]], out_path: str, annotate: bool
+) -> dict[str, dict[str, float]]:
+    font_title = load_font(17)
+    font_sub = load_font(13)
+    font_bar = load_font(13)
+
+    stats = collect_stats(run_name, ids, cols)
     total_cols = 1 + len(cols)
     cell_h = TILE_H + SUBBAR_H
-    W = total_cols * TILE_W + (total_cols + 1) * GAP
-    H = HEADER_H + len(ids) * (cell_h + GAP) + GAP
-    canvas = Image.new("RGB", (W, H), (24, 24, 28))
+    grid_width = total_cols * TILE_W + (total_cols + 1) * GAP
+    grid_height = HEADER_H + len(ids) * (cell_h + GAP) + GAP
+    canvas = Image.new("RGB", (grid_width, grid_height), (24, 24, 28))
     draw = ImageDraw.Draw(canvas)
 
     # Column headers
@@ -109,8 +119,13 @@ def build_grid(run_name: str, ids: list[str], cols: list[tuple[str, str, str]], 
         draw.text((x0 + 8, GAP + 26), h2, fill=(195, 215, 255), font=font_sub)
         if c_idx > 0 and stats[var]["n"] > 0:
             s = stats[var]
-            summary = f"{s['ok']}/{s['n']} ok | rec {s['recall']:.2f} prec {s['precision']:.2f} IoU {s['iou']:.2f} | {s['sec']:.0f}s"
-            col = (120, 240, 140) if s["ok"] == s["n"] else (255, 210, 110) if s["ok"] >= s["n"] - 1 else (255, 130, 130)
+            summary = (
+                f"{s['ok']}/{s['n']} ok | rec {s['recall']:.2f} prec {s['precision']:.2f} "
+                f"IoU {s['iou']:.2f} | {s['sec']:.0f}s"
+            )
+            col = (
+                (120, 240, 140) if s["ok"] == s["n"] else (255, 210, 110) if s["ok"] >= s["n"] - 1 else (255, 130, 130)
+            )
             draw.text((x0 + 8, GAP + 44), summary, fill=col, font=font_bar)
 
     # Rows
@@ -120,16 +135,21 @@ def build_grid(run_name: str, ids: list[str], cols: list[tuple[str, str, str]], 
         vmeta = dataset.read_json(vf["meta"])
         mask = np.array(Image.open(vf["mask"])) > 0
         kps = np.array(vmeta["keypoints_px"], dtype=float)
-        orig_wh = tuple(vmeta["camera"]["image_size"])
+        original_width, original_height = vmeta["camera"]["image_size"]
+        orig_wh = original_width, original_height
 
         # Col 0: Filament viewport
-        vp_im = np.array(Image.open(vf["rgb"]).convert("RGB").resize((TILE_W, TILE_H), Image.LANCZOS))
+        vp_im = np.array(Image.open(vf["rgb"]).convert("RGB").resize((TILE_W, TILE_H), Image.Resampling.LANCZOS))
         if annotate:
             vp_im = draw_overlays(vp_im, mask, kps, orig_wh)
         x0 = GAP
         draw.rectangle([x0, y0, x0 + TILE_W, y0 + SUBBAR_H], fill=(15, 15, 18))
-        draw.text((x0 + 6, y0 + 4), f"{sid}  {vmeta['robot']} ({vmeta['mount']['type']})",
-                  fill=(255, 255, 255), font=font_bar)
+        draw.text(
+            (x0 + 6, y0 + 4),
+            f"{sid}  {vmeta['robot']} ({vmeta['mount']['type']})",
+            fill=(255, 255, 255),
+            font=font_bar,
+        )
         canvas.paste(Image.fromarray(vp_im), (x0, y0 + SUBBAR_H))
 
         # Generated variants
@@ -140,7 +160,7 @@ def build_grid(run_name: str, ids: list[str], cols: list[tuple[str, str, str]], 
                 draw.rectangle([x0, y0, x0 + TILE_W, y0 + cell_h], fill=(60, 30, 30))
                 draw.text((x0 + 10, y0 + 10), "MISSING", fill=(255, 180, 180), font=font_title)
                 continue
-            im = np.array(Image.open(pf["image"]).convert("RGB").resize((TILE_W, TILE_H), Image.LANCZOS))
+            im = np.array(Image.open(pf["image"]).convert("RGB").resize((TILE_W, TILE_H), Image.Resampling.LANCZOS))
             if annotate:
                 im = draw_overlays(im, mask, kps, orig_wh)
             tile_img = Image.fromarray(im)
@@ -150,19 +170,23 @@ def build_grid(run_name: str, ids: list[str], cols: list[tuple[str, str, str]], 
             if pf["check"].exists():
                 c = dataset.read_json(pf["check"])
                 status = "OK" if c["ok"] else "REJECT"
-                bar_txt = (f"rec {c['recall']:.2f}  prec {c['precision']:.2f}  "
-                           f"IoU {c['iou']:.2f}  shift {c['centroid_shift']:.1f}px  {status}")
+                bar_txt = (
+                    f"rec {c['recall']:.2f}  prec {c['precision']:.2f}  "
+                    f"IoU {c['iou']:.2f}  shift {c['centroid_shift']:.1f}px  {status}"
+                )
                 border_col = (40, 200, 80) if c["ok"] else (230, 55, 55)
 
             draw.rectangle([x0, y0, x0 + TILE_W, y0 + SUBBAR_H], fill=(15, 15, 18))
-            txt_col = (140, 255, 160) if border_col == (40, 200, 80) else (255, 140, 140) if border_col else (230, 230, 230)
+            txt_col = (
+                (140, 255, 160) if border_col == (40, 200, 80) else (255, 140, 140) if border_col else (230, 230, 230)
+            )
             draw.text((x0 + 6, y0 + 4), bar_txt, fill=txt_col, font=font_bar)
             canvas.paste(tile_img, (x0, y0 + SUBBAR_H))
             if annotate and border_col:
                 draw.rectangle([x0, y0 + SUBBAR_H, x0 + TILE_W - 1, y0 + cell_h - 1], outline=border_col, width=3)
 
     canvas.save(out_path)
-    print(f"Saved {out_path} ({W}x{H})")
+    print(f"Saved {out_path} ({grid_width}x{grid_height})")
     return stats
 
 
@@ -181,8 +205,10 @@ def main() -> None:
     print(f"{'Variant':22s} {'OK':>5s} {'Rec':>6s} {'Prec':>6s} {'IoU':>6s} {'Shift':>7s} {'Flat':>6s} {'Sec':>6s}")
     for var, _, _ in COLUMNS:
         s = stats[var]
-        print(f"{var:22s} {s['ok']:2d}/{s['n']:<2d} {s['recall']:6.3f} {s['precision']:6.3f} "
-              f"{s['iou']:6.3f} {s['shift']:6.1f}px {s['flat']:6.2f} {s['sec']:5.1f}s")
+        print(
+            f"{var:22s} {s['ok']:2d}/{s['n']:<2d} {s['recall']:6.3f} {s['precision']:6.3f} "
+            f"{s['iou']:6.3f} {s['shift']:6.1f}px {s['flat']:6.2f} {s['sec']:5.1f}s"
+        )
 
 
 if __name__ == "__main__":

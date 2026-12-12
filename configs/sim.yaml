@@ -46,9 +46,9 @@ render:
   roughness: 0.3             # robot paint
 
 # name -> robot. Either a source string or {source: ..., paint: [r, g, b]} (paint replaces the robot's main
-# colour, see vdki.sim.robots.repaint). Sources: a robot_descriptions MJCF module (`ur5e_mj_description`) or
+# colour, see vdki.data_generation.simulation.robots.loader.repaint). Sources: a robot_descriptions MJCF module (`ur5e_mj_description`) or
 # `github:<owner>/<repo>/<path to xacro/urdf/mjcf>[?xacro_arg=value&...]` (cloned on first use into
-# ~/.cache/vdki/robots, see vdki.sim.urdf). Only descriptions with real CAD geometry, one per distinct geometry.
+# ~/.cache/vdki/robots, see vdki.data_generation.simulation.robots.urdf). Only descriptions with real CAD geometry, one per distinct geometry.
 robots:
   # FANUC: official descriptions (FANUC-CORPORATION/fanuc_description, Apache-2.0), CAD meshes with paint
   fanuc_lrmate200id: "github:FANUC-CORPORATION/fanuc_description/fanuc_lrmate_description/robot/lrmate200id.urdf.xacro"
@@ -116,7 +116,7 @@ robots:
   ur10e: "github:UniversalRobots/Universal_Robots_ROS2_Description/urdf/ur.urdf.xacro?name=ur&ur_type=ur10e"
   ur16e: "github:UniversalRobots/Universal_Robots_ROS2_Description/urdf/ur.urdf.xacro?name=ur&ur_type=ur16e"
 
-  # SimReady USD assets on Hugging Face (NVIDIA SimReady Central; vdki.sim.usd)
+  # SimReady USD assets on Hugging Face (NVIDIA SimReady Central; vdki.data_generation.simulation.robots.usd)
   fanuc_er4ia: "hf:nvidia/isaacsim-assets/fanuc_er4ia/er4ia.usda"
   fanuc_lrmate25_19a: "hf:nvidia/isaacsim-assets/fanuc_lrmate25_19a/lrmate25-19a.usda"
   fanuc_m950_500f28a: "hf:nvidia/isaacsim-assets/fanuc_m950_500f28a/m950_500f28a.usda"
@@ -145,7 +145,7 @@ joints:
     wrist_roll: 1.5708       # J4, J6 within +-90 deg
   min_tool_height: 0.0       # reject poses with the tool below the robot base origin (m)
 
-mount:                       # what the robot stands on; modelled in MuJoCo (vdki.sim.sampling.sample_mount)
+mount:                       # what the robot stands on; modelled in MuJoCo (vdki.data_generation.simulation.sampling.sample_mount)
   small_weights: {table: 0.50, pedestal_round: 0.20, pedestal: 0.15, plate: 0.15}
   big_weights: {pedestal_round: 0.45, pedestal: 0.30, plate: 0.25}
   colours:                   # rgb, steel / dark painted / black / light grey / blue painted
@@ -159,7 +159,7 @@ mount:                       # what the robot stands on; modelled in MuJoCo (vdk
   pedestal_round: {height: [0.35, 0.95], scale: [1.05, 1.35]}  # stepped cylindrical steel pedestal w/ flange rings
   table: {max_reach: 1.4, height: [0.75, 0.95], thickness: 0.05, half_x: [0.45, 0.85], half_y: [0.35, 0.65]}
 
-tool:                        # real SimReady CAD grippers + optional procedural tools (vdki.sim.sampling.sample_tool)
+tool:                        # real SimReady CAD grippers + optional procedural tools (vdki.data_generation.simulation.sampling.sample_tool)
   small_max_reach: 1.4
   cad:
     robotiq_2f_85: "hf:nvidia/isaacsim-assets/robotiq_2f_85/2F_85.usda"
@@ -189,7 +189,7 @@ tool:                        # real SimReady CAD grippers + optional procedural 
     - [0.12, 0.12, 0.14]
     - [0.16, 0.26, 0.42]
 
-camera:                      # free camera around the robot (vdki.sim.sampling.sample_camera)
+camera:                      # free camera around the robot (vdki.data_generation.simulation.sampling.sample_camera)
   azimuth: [0, 360]          # degrees
   eye_fraction: 0.75         # camera held at eye/tripod height above the floor ...
   eye_height: [1.0, 2.0]     # ... metres -> matches real tripod/human photos & panorama eye height

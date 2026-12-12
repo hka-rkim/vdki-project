@@ -4,6 +4,7 @@ import contextlib
 import subprocess
 import time
 import urllib.request
+from collections.abc import Iterator
 from pathlib import Path
 
 
@@ -16,7 +17,9 @@ def is_running(address: str) -> bool:
 
 
 @contextlib.contextmanager
-def comfy_server(comfy_dir: str | Path = "~/ComfyUI", address: str = "127.0.0.1:8188", startup_timeout: float = 180):
+def comfy_server(
+    comfy_dir: str | Path = "~/ComfyUI", address: str = "127.0.0.1:8188", startup_timeout: float = 180
+) -> Iterator[str]:
     """Yield the server address. Starts ComfyUI if nothing is listening and stops it again afterwards;
     an already running server (e.g. one you watch in the browser) is reused and left running."""
     if is_running(address):
@@ -30,7 +33,9 @@ def comfy_server(comfy_dir: str | Path = "~/ComfyUI", address: str = "127.0.0.1:
     print(f"starting ComfyUI from {comfy_dir} (log: {log.name})", flush=True)
     proc = subprocess.Popen(
         [str(comfy_dir / ".venv/bin/python"), "main.py", "--listen", host, "--port", port],
-        cwd=comfy_dir, stdout=log, stderr=subprocess.STDOUT,
+        cwd=comfy_dir,
+        stdout=log,
+        stderr=subprocess.STDOUT,
     )
     try:
         deadline = time.time() + startup_timeout

@@ -1,35 +1,52 @@
-# VdKI Projekt
+# VdKI – Roboterposen und Bewegungen
 
-Erkennung von Roboterposen (Bilder) und Roboterbewegungen (Videos) an 6-Achs-Industrierobotern.
+Wir erzeugen beschriftete Bilder von Industrierobotern für die Erkennung von Posen und Bewegungen.
 
-## Setup
+## Einstieg
+
+Installiere [uv](https://docs.astral.sh/uv/) und führe im Projektordner `uv sync` aus.
+Für Notebooks nutze `uv run marimo edit notebooks`.
+
+| Ordner | Inhalt |
+| --- | --- |
+| `src/vdki/data_generation/` | MuJoCo-Simulation, Bilderzeugung und SAM-Prüfung |
+| `src/vdki/dataset/` | Dateipfade, Metadaten, Pose-Labels und Roboter-Splits |
+| `src/vdki/learning/` | Platz für das Training, bisher nur Grundstruktur |
+| `scripts/` | Ausführbare Programme und Diagnosewerkzeuge |
+| `configs/` | YAML-Dateien für Simulation und Bildgenerierung |
+| `data/` | Lokale Daten, von Git ignoriert |
+
+## Erste Bilder erzeugen
+
+Für das Rendering brauchst du eine passende Grafiktreiber-Umgebung mit EGL.
+Beim ersten Lauf werden Modelle und Hintergrundbilder heruntergeladen und unter
+`~/.cache/vdki/` gespeichert.
 
 ```sh
-uv sync                        # Umgebung + Abhängigkeiten installieren
-uv run marimo edit notebooks   # Notebooks öffnen
-uv add <paket>                 # Abhängigkeit hinzufügen
+uv run scripts/render_viewports.py --run demo --robots ur5e --per-robot 2
+uv run scripts/composite_photos.py --run demo --out demo_comp
+uv run scripts/export_manifest.py --run demo --photos demo_comp
 ```
 
-## Synthetische Trainingsdaten
+Die Bilder und das Manifest liegen in `data/photos/demo_comp/`.
+Der kleine Lauf dient zur Vorschau. Für getrennte Trainings-, Validierungs- und Testdaten
+brauchst du mehrere Robotermodelle.
 
-Zwei Schritte nacheinander, verknüpft über die Bild-ID (Layout siehe `src/vdki/dataset.py`):
+Alternativ erzeugt `uv run scripts/generate_photos.py --run demo --photos demo_flux`
+Fotos mit FLUX. Dafür brauchst du ComfyUI mit den Modellen aus `configs/prompts.yaml`.
+Das Skript kann ComfyUI aus `~/ComfyUI` starten. Mit
+`uv run scripts/check_photos.py --run demo --photos demo_flux` prüfst du die Bilder mit SAM.
+
+## Vor dem Pull Request
+
+Arbeite auf einem eigenen Branch und beachte die [Projektregeln](AGENTS.md).
+GitHub Actions führt diese vier Prüfungen auch für Pull Requests und auf `main` aus.
 
 ```sh
-# 1. MuJoCo: Roboter in zufälligen Posen rendern + Labels (Maske, Tiefe, Keypoints, Gelenkwinkel)
-uv run scripts/render_viewports.py --config configs/sim.yaml --run run01
-
-# 2. FLUX 3 Klein via ComfyUI: Viewports -> realistische Fotos
-#    (startet ComfyUI aus ~/ComfyUI selbst, falls es nicht läuft, und stoppt es danach)
-uv run scripts/generate_photos.py --run run01 --prompts configs/prompts.yaml
+uv run ruff format --check .
+uv run ruff check .
+uv run mypy src scripts
+uv run lint-imports
 ```
 
-Paket `vdki` (`src/vdki/`): `sim` (MuJoCo), `comfy` (ComfyUI-Client), `training` (CNN), `dataset` (gemeinsames Datenformat).
-
-Robotermodelle (`configs/sim.yaml`): 70 Sechsachser mit echter CAD-Geometrie, eine pro Baureihe — FANUC, KUKA,
-Yaskawa, Comau und Universal Robots aus den offiziellen Hersteller-Repos, ABB und Stäubli aus ROS-Industrial.
-Die Repos werden beim ersten Rendern nach `~/.cache/vdki/robots/<owner>/<repo>` geklont; `vdki.sim.urdf` lädt
-xacro/URDF ohne ROS-Installation (COLLADA-Meshes werden nach Farbe in .obj-Teile zerlegt). Fehlt einem Modell die
-Lackierung, setzt `paint` die Herstellerfarbe.
-Dazu kommen 15 SimReady-Modelle (OpenUSD, Hugging Face) von FANUC, Yaskawa MOTOMAN NEXT, Comau, Mecademic,
-Addverb und Standard Bots (Quelle `hf:<owner>/<dataset>/<datei>`); `vdki.sim.usd` lädt sie in den Cache unter
-`~/.cache/vdki/robots/hf/` und baut daraus Körper, Gelenke, Meshes und Materialfarben.
+Zum automatischen Aufräumen nutze `uv run ruff check --fix .` und danach `uv run ruff format .`.
