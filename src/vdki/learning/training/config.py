@@ -31,3 +31,4 @@ class TrainingConfig:
     patience: int
     tracking: str
     project: str
+    entity: str | None = None

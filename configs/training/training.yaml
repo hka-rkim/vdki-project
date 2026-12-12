@@ -8,7 +8,8 @@ seed: 42
 batch_size: 32
 epochs: 50
 patience: 8
-tracking: offline
+tracking: online
+entity: hka-rkim
 project: vdki-project
 
 hydra:

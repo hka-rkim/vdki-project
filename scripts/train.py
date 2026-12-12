@@ -34,7 +34,15 @@ def main(cfg: DictConfig) -> None:
     csv = CSVLogger(str(output), name="csv", version="")
     loggers: list[Logger] = [csv]
     if config.tracking != "disabled":
-        loggers.append(WandbLogger(project=config.project, save_dir=str(output), offline=config.tracking == "offline"))
+        loggers.append(
+            WandbLogger(
+                project=config.project,
+                entity=config.entity,
+                save_dir=str(output),
+                offline=config.tracking == "offline",
+                log_model=False,
+            )
+        )
     checkpoint = ModelCheckpoint(dirpath=output / "checkpoints", monitor="val/loss", filename="best")
     trainer = lightning.Trainer(
         default_root_dir=output,
