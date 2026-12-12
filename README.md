@@ -13,11 +13,14 @@ Für Notebooks nutze `uv run marimo edit notebooks`.
 | [`src/vdki/data_generation/`](src/vdki/data_generation/README.md) | Optionale Datengenerierung und Qualitätsprüfung |
 | `src/vdki/dataset/` | Dateipfade, Metadaten, Pose-Labels und Roboter-Splits |
 | `src/vdki/learning/` | Modelle, Training und Auswertung |
-| `scripts/` | Ausführbare Programme und Diagnosewerkzeuge |
+| `scripts/` | Datengenerierung, Diagnosewerkzeuge und Manifestexport |
 | `configs/` | YAML-Dateien für Datengenerierung, Training und Sweeps |
 | `data/` | Lokale Daten, von Git ignoriert |
 
 ## Experiment starten
+
+Der Befehl `uv run vdki-train` startet [das Trainingsmodul](src/vdki/learning/cli/train.py).
+Du kannst es auch mit `uv run python -m vdki.learning.cli.train` aufrufen.
 
 Lege `manifest.jsonl` und die Composite-PNGs in `data/photos/run_01_composite/` ab.
 Alternativ kann `VDKI_DATA` auf einen Datenordner mit derselben Struktur zeigen.
@@ -27,10 +30,10 @@ Melde dich einmal mit `uv run wandb login` für das [Teamprojekt](https://wandb.
 Ohne Login kannst du an jeden Trainingsbefehl `tracking=offline` anhängen.
 
 ```sh
-uv run scripts/train.py experiment=01_baseline
-uv run scripts/train.py experiment=02_keypoints
-uv run scripts/train.py experiment=03_resnet50
-uv run scripts/train.py experiment=04_dinov2
+uv run vdki-train experiment=01_baseline
+uv run vdki-train experiment=02_keypoints
+uv run vdki-train experiment=03_resnet50
+uv run vdki-train experiment=04_dinov2
 ```
 
 | Experiment | Eingabe und Modell |
@@ -47,7 +50,7 @@ Handgelenk stimmen. Der Testsatz bleibt für die abschließende Bewertung reserv
 
 [Hydra](configs/training/training.yaml) kombiniert die [Experimentdatei](configs/training/experiment/)
 mit Modell, Datensatz und Optimierer. Einzelne Werte lassen sich direkt ändern, etwa mit
-`uv run scripts/train.py experiment=03_resnet50 optimizer.lr=0.00005`.
+`uv run vdki-train experiment=03_resnet50 optimizer.lr=0.00005`.
 
 W&B gruppiert die Läufe nach Experiment. Unter `outputs/<Experiment>/<Zeitstempel>/`
 liegen Konfiguration, CSV-Metriken und der Checkpoint mit dem kleinsten Validierungs-Loss.

@@ -17,6 +17,9 @@ dependencies = [
     "wandb>=0.31.3",
 ]
 
+[project.scripts]
+vdki-train = "vdki.learning.cli.train:main"
+
 [project.optional-dependencies]
 data-generation = [
     "aiohttp>=3.14.5",
@@ -98,10 +101,16 @@ exhaustive = true
 layers = ["data_generation | learning", "dataset"]
 
 [[tool.importlinter.contracts]]
-name = "The library never imports entry points or notebooks"
+name = "The library never imports standalone scripts or notebooks"
 type = "forbidden"
 source_modules = ["vdki"]
 forbidden_modules = ["scripts", "notebooks"]
+
+[[tool.importlinter.contracts]]
+name = "Feature code never imports CLI entry points"
+type = "protected"
+protected_modules = ["vdki.*.cli"]
+allowed_importers = []
 
 [[tool.importlinter.contracts]]
 name = "Access dataset storage through vdki.dataset"

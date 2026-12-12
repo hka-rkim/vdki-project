@@ -20,7 +20,7 @@ def _():
 def _(root_path, mo):
     _root = root_path / "outputs"
     _runs = sorted((p.parents[1] for p in _root.glob("*/*/checkpoints/best.ckpt")), reverse=True)
-    mo.stop(not _runs, mo.md("Zuerst die Baseline mit `uv run scripts/train.py` trainieren."))
+    mo.stop(not _runs, mo.md("Zuerst die Baseline mit `uv run vdki-train` trainieren."))
     _options = [str(p.relative_to(_root)) for p in _runs]
     selected = mo.ui.dropdown(_options, value=_options[0], label="Trainingslauf")
     mo.vstack([selected])
