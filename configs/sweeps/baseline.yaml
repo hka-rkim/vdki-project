@@ -1,5 +1,5 @@
 project: vdki-project
-program: scripts/train.py
+program: vdki.learning.cli.train
 method: grid
 metric:
   name: val/loss
@@ -14,6 +14,7 @@ parameters:
 command:
   - ${env}
   - ${interpreter}
+  - -m
   - ${program}
   - tracking=online
   - ${args_no_hyphens}

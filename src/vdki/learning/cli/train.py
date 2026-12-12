@@ -11,12 +11,13 @@ from lightning.pytorch.loggers import CSVLogger, Logger, WandbLogger
 from omegaconf import DictConfig, OmegaConf
 from torch.utils.data import DataLoader
 
+from vdki.dataset import PROJECT_ROOT
 from vdki.learning.training.config import TrainingConfig
 from vdki.learning.training.data import AugmentedImageDataset, load_samples, read_splits
 from vdki.learning.training.module import PoseClassifier
 
 
-@hydra.main(version_base="1.3", config_path="../configs/training", config_name="training")
+@hydra.main(version_base="1.3", config_path=str(PROJECT_ROOT / "configs" / "training"), config_name="training")
 def main(cfg: DictConfig) -> None:
     config = OmegaConf.to_object(OmegaConf.merge(OmegaConf.structured(TrainingConfig), cfg))
     if not isinstance(config, TrainingConfig) or config.tracking not in {"offline", "online", "disabled"}:

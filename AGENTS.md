@@ -14,7 +14,8 @@
 - data_generation owns simulation, photo generation and SAM quality checks.
 - dataset owns storage, metadata, pose labels and robot splits. Access storage through vdki.dataset.
 - learning consumes the dataset. Keep it independent of data_generation in both directions.
-- Keep CLI orchestration in scripts and reusable logic in the owning package.
+- Keep each command in its own module under the owning package's `cli/` directory.
+  Register its `main` in `[project.scripts]` and keep reusable logic outside `cli/`.
 - Keep experiments in notebooks. Record seeds, configuration, coordinate systems and units.
 - Use all robots in a viewport run to assign splits before filtering photos. Never split by image.
 - Discuss changes to data formats, class IDs or split semantics with the team first.
