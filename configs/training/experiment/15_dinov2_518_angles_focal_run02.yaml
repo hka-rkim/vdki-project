@@ -1,0 +1,21 @@
+# @package _global_
+defaults:
+  - override /model: dinov2
+
+experiment_name: 15_dinov2_518_angles_focal_run02
+model:
+  unfreeze_blocks: 6
+dataset:
+  run: run_02_composite
+  size: 518
+  margin: 0.1
+  augment: true
+optimizer:
+  lr: 0.00001
+  head_lr: 0.0003
+batch_size: 8
+accumulate_grad_batches: 2
+patience: 15
+label_smoothing: 0.05
+angle_loss_weight: 1.0
+focal_gamma: 2.0

@@ -2,3 +2,4 @@ name: dinov2
 pretrained: true
 dropout: 0.3
 unfreeze_blocks: null
+pooling: cls

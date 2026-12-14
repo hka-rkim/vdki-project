@@ -1,0 +1,17 @@
+# @package _global_
+defaults:
+  - override /model: dinov2
+
+experiment_name: 06_dinov2_spatial_frozen
+model:
+  unfreeze_blocks: 0
+  pooling: spatial
+dataset:
+  size: 336
+  augment: true
+optimizer:
+  lr: 0.00001
+  head_lr: 0.0003
+batch_size: 16
+patience: 15
+label_smoothing: 0.05

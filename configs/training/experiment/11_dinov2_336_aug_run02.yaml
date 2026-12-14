@@ -1,0 +1,17 @@
+# @package _global_
+defaults:
+  - override /model: dinov2
+
+experiment_name: 11_dinov2_336_aug_run02
+model:
+  unfreeze_blocks: 6
+dataset:
+  run: run_02_composite
+  size: 336
+  augment: true
+optimizer:
+  lr: 0.00001
+  head_lr: 0.0003
+batch_size: 16
+patience: 15
+label_smoothing: 0.05

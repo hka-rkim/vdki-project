@@ -1,0 +1,6 @@
+name: dinov2_keypoints
+pretrained: true
+channels: [128, 128]
+dropout: 0.3
+unfreeze_blocks: 6
+pooling: cls

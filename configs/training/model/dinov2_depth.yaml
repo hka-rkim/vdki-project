@@ -1,0 +1,5 @@
+name: dinov2_depth
+pretrained: true
+dropout: 0.3
+unfreeze_blocks: 6
+pooling: cls
