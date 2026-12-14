@@ -25,7 +25,7 @@ def main(cfg: DictConfig) -> None:
     output = Path(HydraConfig.get().runtime.output_dir)
     lightning.seed_everything(config.seed, workers=True)
     torch.set_num_threads(4)
-    splits = read_splits(config.dataset.run)
+    splits = read_splits(config.dataset.run, extra_train_runs=config.dataset.extra_train_runs)
     loaders = {}
     for split, samples in splits.items():
         print(f"Loading {len(samples)} {split} samples", flush=True)
@@ -54,6 +54,9 @@ def main(cfg: DictConfig) -> None:
     checkpoint = ModelCheckpoint(
         dirpath=output / "checkpoints", monitor="val/loss", filename="best", save_weights_only=True
     )
+    pose_checkpoint = ModelCheckpoint(
+        dirpath=output / "checkpoints", monitor="val/pose_acc", mode="max", filename="best_pose", save_weights_only=True
+    )
     trainer = lightning.Trainer(
         default_root_dir=output,
         max_epochs=config.epochs,
@@ -62,11 +65,17 @@ def main(cfg: DictConfig) -> None:
         deterministic=True,
         enable_progress_bar=False,
         log_every_n_steps=10,
+        accumulate_grad_batches=config.accumulate_grad_batches,
         logger=loggers,
-        callbacks=[checkpoint, EarlyStopping(monitor="val/loss", patience=config.patience, verbose=True)],
+        callbacks=[
+            checkpoint,
+            pose_checkpoint,
+            EarlyStopping(monitor="val/loss", patience=config.patience, verbose=True),
+        ],
     )
     trainer.fit(PoseClassifier(config), loaders["train"], loaders["val"])
     print(f"Best checkpoint: {checkpoint.best_model_path}")
+    print(f"Best pose checkpoint: {pose_checkpoint.best_model_path}")
 
 
 if __name__ == "__main__":

@@ -11,6 +11,14 @@ from vdki.learning.models.dinov2_keypoints import DinoKeypointModel
 from .config import TrainingConfig
 
 
+def _classification_loss(logits: Tensor, targets: Tensor, *, smoothing: float, gamma: float) -> Tensor:
+    if gamma <= 0:
+        return cross_entropy(logits, targets, label_smoothing=smoothing)
+    ce = cross_entropy(logits, targets, reduction="none", label_smoothing=smoothing)
+    pt = torch.exp(-cross_entropy(logits, targets, reduction="none"))
+    return (((1.0 - pt) ** gamma) * ce).mean()
+
+
 class PoseClassifier(lightning.LightningModule):
     def __init__(self, config: TrainingConfig, *, initialize: bool = True) -> None:
         super().__init__()
@@ -42,9 +50,10 @@ class PoseClassifier(lightning.LightningModule):
             case _:
                 raise ValueError(f"Expected 2 or 3 tensors in batch, got {len(batch)}")
         smoothing = self.config.label_smoothing if stage == "train" else 0.0
+        gamma = self.config.focal_gamma if stage == "train" else 0.0
         loss = (
-            cross_entropy(elbow, labels[:, 0], label_smoothing=smoothing)
-            + cross_entropy(wrist, labels[:, 1], label_smoothing=smoothing)
+            _classification_loss(elbow, labels[:, 0], smoothing=smoothing, gamma=gamma)
+            + _classification_loss(wrist, labels[:, 1], smoothing=smoothing, gamma=gamma)
         ) / 2
         elbow_ok = elbow.argmax(1) == labels[:, 0]
         wrist_ok = wrist.argmax(1) == labels[:, 1]

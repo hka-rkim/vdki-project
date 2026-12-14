@@ -40,32 +40,38 @@ class Sample:
     angles: tuple[float, ...] = ()
 
 
-def read_splits(run: str) -> dict[str, list[Sample]]:
+def read_splits(run: str, extra_train_runs: list[str] | None = None) -> dict[str, list[Sample]]:
     splits: dict[str, list[Sample]] = {"train": [], "val": []}
     robots: dict[str, str] = {}
-    with (dataset.photo_dir(run) / "manifest.jsonl").open() as manifest:
-        for line in manifest:
-            row = json.loads(line)
-            split = row["split"]
-            if robots.setdefault(row["robot"], split) != split:
-                raise ValueError(f"Robot crosses splits: {row['robot']}")
-            if split == "test":
-                continue
-            elbow, wrist = row["elbow_id"], row["wrist_id"]
-            if ID_TO_LABEL[elbow] != row["elbow"] or ID_TO_LABEL[wrist] != row["wrist"]:
-                raise ValueError(f"Inconsistent labels for {row['id']}")
-            if "keypoints_px" in row and tuple(row["keypoint_names"]) != SEMANTIC_KEYPOINTS:
-                raise ValueError(f"Unexpected keypoint order for {row['id']}")
-            path = dataset.photo_dir(run) / Path(row["image_path"]).name
-            raw_angles = row.get("angles")
-            angles = (
-                tuple(float(raw_angles[key]) / scale for key, scale in zip(ANGLE_KEYS, ANGLE_SCALES, strict=True))
-                if isinstance(raw_angles, dict)
-                else ()
-            )
-            splits[split].append(
-                Sample(path, tuple(row["bbox_xyxy"]), elbow, wrist, row.get("keypoints_px", []), angles)
-            )
+
+    def _read_manifest(photo_run: str, *, train_only: bool) -> None:
+        with (dataset.photo_dir(photo_run) / "manifest.jsonl").open() as manifest:
+            for line in manifest:
+                row = json.loads(line)
+                split = row["split"]
+                if robots.setdefault(row["robot"], split) != split:
+                    raise ValueError(f"Robot crosses splits: {row['robot']}")
+                if split == "test" or (train_only and split != "train"):
+                    continue
+                elbow, wrist = row["elbow_id"], row["wrist_id"]
+                if ID_TO_LABEL[elbow] != row["elbow"] or ID_TO_LABEL[wrist] != row["wrist"]:
+                    raise ValueError(f"Inconsistent labels for {row['id']}")
+                if "keypoints_px" in row and tuple(row["keypoint_names"]) != SEMANTIC_KEYPOINTS:
+                    raise ValueError(f"Unexpected keypoint order for {row['id']}")
+                path = dataset.photo_dir(photo_run) / Path(row["image_path"]).name
+                raw_angles = row.get("angles")
+                angles = (
+                    tuple(float(raw_angles[key]) / scale for key, scale in zip(ANGLE_KEYS, ANGLE_SCALES, strict=True))
+                    if isinstance(raw_angles, dict)
+                    else ()
+                )
+                splits[split].append(
+                    Sample(path, tuple(row["bbox_xyxy"]), elbow, wrist, row.get("keypoints_px", []), angles)
+                )
+
+    _read_manifest(run, train_only=False)
+    for extra in extra_train_runs or ():
+        _read_manifest(extra, train_only=True)
     return splits
 
 

@@ -17,6 +17,7 @@ class DatasetConfig:
     size: int
     margin: float
     augment: bool = False
+    extra_train_runs: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -41,3 +42,5 @@ class TrainingConfig:
     experiment_name: str = "01_baseline"
     label_smoothing: float = 0.0
     angle_loss_weight: float = 0.0
+    focal_gamma: float = 0.0
+    accumulate_grad_batches: int = 1
