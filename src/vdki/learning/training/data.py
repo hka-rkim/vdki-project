@@ -40,13 +40,17 @@ class Sample:
     angles: tuple[float, ...] = ()
 
 
-def read_splits(run: str, extra_train_runs: list[str] | None = None) -> dict[str, list[Sample]]:
+def read_splits(
+    run: str,
+    extra_train_runs: list[str] | None = None,
+    manifest: str = "manifest.jsonl",
+) -> dict[str, list[Sample]]:
     splits: dict[str, list[Sample]] = {"train": [], "val": []}
     robots: dict[str, str] = {}
 
     def _read_manifest(photo_run: str, *, train_only: bool) -> None:
-        with (dataset.photo_dir(photo_run) / "manifest.jsonl").open() as manifest:
-            for line in manifest:
+        with (dataset.photo_dir(photo_run) / manifest).open() as manifest_file:
+            for line in manifest_file:
                 row = json.loads(line)
                 split = row["split"]
                 if robots.setdefault(row["robot"], split) != split:

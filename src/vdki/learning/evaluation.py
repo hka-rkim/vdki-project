@@ -44,7 +44,7 @@ def validate_checkpoint(run: Path) -> tuple[Tensor, Tensor]:
     model = PoseClassifier(config, initialize=False)
     model.load_state_dict(checkpoint["state_dict"])
     model.to(device).eval()
-    samples = read_splits(config.dataset.run)["val"]
+    samples = read_splits(config.dataset.run, manifest=config.dataset.manifest)["val"]
     data = load_samples(samples, config)
     predictions = []
     mixed = device.type == "cuda" and torch.cuda.is_bf16_supported()

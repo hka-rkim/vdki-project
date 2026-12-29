@@ -25,7 +25,11 @@ def main(cfg: DictConfig) -> None:
     output = Path(HydraConfig.get().runtime.output_dir)
     lightning.seed_everything(config.seed, workers=True)
     torch.set_num_threads(4)
-    splits = read_splits(config.dataset.run, extra_train_runs=config.dataset.extra_train_runs)
+    splits = read_splits(
+        config.dataset.run,
+        extra_train_runs=config.dataset.extra_train_runs,
+        manifest=config.dataset.manifest,
+    )
     loaders = {}
     for split, samples in splits.items():
         print(f"Loading {len(samples)} {split} samples", flush=True)

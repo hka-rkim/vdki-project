@@ -108,7 +108,7 @@ def _(config, dataset, json, run, yaml):
     dataset_config = config.DatasetConfig(**_cfg["dataset"])
     keypoints_only = _cfg["model"].get("name") == "keypoint_mlp"
     photo_root = dataset.photo_dir(dataset_config.run)
-    with (photo_root / "manifest.jsonl").open() as _manifest:
+    with (photo_root / dataset_config.manifest).open() as _manifest:
         val_rows = [row for line in _manifest if (row := json.loads(line))["split"] == "val"]
     return dataset_config, keypoints_only, photo_root, val_rows
 

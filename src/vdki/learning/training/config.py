@@ -18,6 +18,7 @@ class DatasetConfig:
     margin: float
     augment: bool = False
     extra_train_runs: list[str] = field(default_factory=list)
+    manifest: str = "manifest.jsonl"
 
 
 @dataclass
