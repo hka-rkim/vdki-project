@@ -7,12 +7,19 @@ so a run can mix robots. Rendering is deterministic for a given config + seed.
 By default (`--balanced`), poses are sampled uniformly across all 9 non-ambiguous
 (elbow, wrist) class combinations so every class (including "Ellbogen OBEN" and "Nichts davon")
 is evenly represented. Pass `--unbalanced` to draw unconstrained random poses instead.
+
+Fill the gaps of an existing run up to 28 clear samples per robot and class. Uses the config saved with
+that run, continues its ids and can be restarted after an interruption:
+    uv run --extra data-generation vdki-render-viewports --run run_02 --fill-per-class 28 --workers 6
 """
 
 import argparse
+import json
 import os
+from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+from typing import NamedTuple
 
 os.environ.setdefault("MUJOCO_GL", "egl")  # headless OpenGL; must be set before importing mujoco
 
@@ -37,10 +44,14 @@ from vdki.data_generation.simulation.config import (
     RobotDescription,
     SimulationConfig,
 )
+from vdki.data_generation.simulation.rendering.renderer import Viewport
+from vdki.dataset.balance import missing_classes
 from vdki.dataset.labels import ALL_CLASS_COMBOS, label_pose
-from vdki.dataset.models import PoseLabels, Tool
+from vdki.dataset.models import CameraSampling, PoseLabels, Tool
 
 SMALL_BATCH_SIZE = 10
+MAX_CLASS_FAILURES = 3
+FILL_POSE_ATTEMPTS = 40000  # some robots reach a class in only 1 of 8000 random poses
 
 
 def good_view(mask: NDArray[np.bool_], kp: NDArray[np.float64], cfg: dict[str, float]) -> bool:
@@ -97,22 +108,60 @@ def _sample_lighting(look_cfg: RenderSettings, seed: int, robot_name: str) -> Re
     return look
 
 
-def _render_robot_job(
-    job: tuple[str, str | RobotDescription, int, int, SimulationConfig, str, bool, bool, bool, int | None],
-) -> tuple[str, int, int]:
+class FoundView(NamedTuple):
+    joints: NDArray[np.float64]
+    pose_mode: str
+    labels: PoseLabels
+    camera_info: CameraSampling
+    viewport: Viewport
+    attempts: int
+
+
+class RobotJob(NamedTuple):
+    robot_name: str
+    description: str | RobotDescription
+    start_index: int
+    targets: list[tuple[str, str] | None]  # one requested class per sample, None = any pose
+    strict: bool  # skip a sample rather than save another class, an ambiguous pose or a bad view
+    cfg: SimulationConfig
+    run_name: str
+    use_tools: bool
+    overwrite: bool
+    lp_threads: int | None
+
+
+def _find_view(
+    rng: np.random.Generator,
+    robot: Robot,
+    renderer: ViewportRenderer,
+    cfg: SimulationConfig,
+    target_class: tuple[str, str] | None,
+    *,
+    strict: bool,
+) -> FoundView | None:
+    """Search for a pose of the class and a camera with a good view. Without `strict`, fall back to the last try."""
+    found = None
+    for attempt in range(min(int(cfg.get("max_attempts", 300)), 40)):
+        pose = sample_valid_pose(rng, robot, cfg["joints"], target_class, FILL_POSE_ATTEMPTS if strict else 4000)
+        if strict and (pose is None or pose[2]["ambiguous"]):
+            return None
+        if pose is None:
+            pose = sample_valid_pose(rng, robot, cfg["joints"], None, max_pose_attempts=300)
+        if pose is None:
+            continue
+        for cam_try in range(4):
+            cam, cam_info = sample_camera(rng, robot, cfg["camera"])
+            vp = renderer.render(cam)
+            found = FoundView(*pose, cam_info, vp, attempt * 4 + cam_try + 1)
+            if good_view(vp.mask, vp.keypoints, cfg["checks"]):
+                return found
+    return None if strict else found
+
+
+def _render_robot_job(job: RobotJob) -> tuple[str, int, int]:
     """Render all samples for one robot (safe to run in a worker process)."""
-    (
-        robot_name,
-        description,
-        start_index,
-        n_per_robot,
-        cfg,
-        run_name,
-        balanced,
-        use_tools,
-        overwrite,
-        lp_threads,
-    ) = job
+    robot_name, description, start_index, targets, strict, cfg, run_name, use_tools, overwrite, lp_threads = job
+    n_per_robot = len(targets)
     if lp_threads:
         os.environ["LP_NUM_THREADS"] = str(lp_threads)
     w, h = cfg["image"]["width"], cfg["image"]["height"]
@@ -137,7 +186,8 @@ def _render_robot_job(
     )
 
     done = skipped = 0
-    for sample_i in range(n_per_robot):
+    failures: Counter[tuple[str, str] | None] = Counter()
+    for sample_i, target_class in enumerate(targets):
         index = start_index + sample_i + 1
         sid = dataset.sample_id(index)
         files = dataset.viewport_files(run_name, sid)
@@ -145,31 +195,20 @@ def _render_robot_job(
             done += 1
             continue
 
-        rng = np.random.default_rng([cfg["seed"], sum(map(ord, robot_name)), sample_i])
-        target_class = ALL_CLASS_COMBOS[(index - 1) % len(ALL_CLASS_COMBOS)] if balanced else None
+        if strict and failures[target_class] >= MAX_CLASS_FAILURES:
+            skipped += 1  # the robot cannot reach this class
+            continue
+
+        # Fill samples use their global id, so they never repeat the scenes of the original run
+        rng = np.random.default_rng([cfg["seed"], sum(map(ord, robot_name)), index if strict else sample_i])
         robot.set_mount(sample_mount(rng, robot, cfg["mount"]))
         tool: Tool = sample_tool(rng, robot, cfg.get("tool")) if use_tools else {"type": "none"}
         robot.set_tool(tool)
 
-        found = None
-        max_view_tries = min(int(cfg.get("max_attempts", 300)), 40)
-        for attempt in range(max_view_tries):
-            pose = sample_valid_pose(rng, robot, cfg["joints"], target_class)
-            if pose is None:
-                pose = sample_valid_pose(rng, robot, cfg["joints"], None, max_pose_attempts=300)
-            if pose is None:
-                continue
-            q, pose_mode, pl = pose
-            for cam_try in range(4):
-                cam, cam_info = sample_camera(rng, robot, cfg["camera"])
-                vp = renderer.render(cam)
-                found = (q, pose_mode, pl, cam_info, vp, attempt * 4 + cam_try + 1)
-                if good_view(vp.mask, vp.keypoints, cfg["checks"]):
-                    break
-            if found is not None and good_view(found[4].mask, found[4].keypoints, cfg["checks"]):
-                break
+        found = _find_view(rng, robot, renderer, cfg, target_class, strict=strict)
         if found is None:
-            print(f"  {sid}: only colliding poses, skipped", flush=True)
+            failures[target_class] += 1
+            print(f"  {sid} ({robot_name}): no valid sample for {target_class or 'any class'}, skipped", flush=True)
             skipped += 1
             continue
         q, pose_mode, pl, cam_info, vp, attempts_used = found
@@ -227,49 +266,66 @@ def main() -> None:
     p.add_argument("--unbalanced", action="store_true", help="disable class-balanced (elbow, wrist) pose sampling")
     p.add_argument("--no-tools", action="store_true", help="disable flange grippers/tools")
     p.add_argument("--overwrite", action="store_true", help="re-render samples even if already present on disk")
+    p.add_argument("--fill-per-class", type=int, help="add missing samples to an existing run, per robot and class")
     p.add_argument("--workers", type=int, default=1, help="parallel robot worker processes (e.g. 4 on multi-core CPU)")
     args = p.parse_args()
 
-    cfg: SimulationConfig = yaml.safe_load(Path(args.config).read_text())
+    out = dataset.viewport_dir(args.run)
+    if args.fill_per_class:
+        # The original look must not change, otherwise it would reveal the filled classes
+        cfg: SimulationConfig = json.loads((out / "run.json").read_text())["config"]
+    else:
+        cfg = yaml.safe_load(Path(args.config).read_text())
     if args.robots:
         names = args.robots.split(",")
         unknown = [n for n in names if n not in cfg["robots"]]
         if unknown:
             p.error(f"unknown robots: {unknown}")
         cfg["robots"] = {n: cfg["robots"][n] for n in names}
-    n_per_robot = args.per_robot or cfg["samples_per_robot"]
-    balanced = not args.unbalanced
-    out = dataset.viewport_dir(args.run)
-    dataset.write_json(
-        out / "run.json",
-        {
-            "config": cfg,
-            "samples_per_robot": n_per_robot,
-            "balanced": balanced,
-            "tools": not args.no_tools,
-        },
-    )
+    targets: dict[str, list[tuple[str, str] | None]]
+    if args.fill_per_class:
+        missing = missing_classes(args.run, list(cfg["robots"]), args.fill_per_class)
+        targets = {robot: [*classes] for robot, classes in missing.items()}
+        start_index = int(dataset.list_ids(out)[-1])
+        print(f"Filling {args.run}: {sum(map(len, targets.values()))} samples from id {start_index + 1}", flush=True)
+    else:
+        n_per_robot = args.per_robot or cfg["samples_per_robot"]
+        balanced = not args.unbalanced
+        start_index = 0
+        targets = {
+            robot: [
+                ALL_CLASS_COMBOS[(i * n_per_robot + s) % len(ALL_CLASS_COMBOS)] if balanced else None
+                for s in range(n_per_robot)
+            ]
+            for i, robot in enumerate(cfg["robots"])
+        }
+        dataset.write_json(
+            out / "run.json",
+            {"config": cfg, "samples_per_robot": n_per_robot, "balanced": balanced, "tools": not args.no_tools},
+        )
 
     lp_threads = max(2, (os.cpu_count() or 8) // max(args.workers, 1)) if args.workers > 1 else None
-    jobs = [
-        (
-            robot_name,
-            description,
-            i * n_per_robot,
-            n_per_robot,
-            cfg,
-            args.run,
-            balanced,
-            not args.no_tools,
-            args.overwrite,
-            lp_threads,
+    jobs = []
+    for robot_name, description in cfg["robots"].items():
+        jobs.append(
+            RobotJob(
+                robot_name=robot_name,
+                description=description,
+                start_index=start_index,
+                targets=targets[robot_name],
+                strict=bool(args.fill_per_class),
+                cfg=cfg,
+                run_name=args.run,
+                use_tools=not args.no_tools,
+                overwrite=args.overwrite,
+                lp_threads=lp_threads,
+            )
         )
-        for i, (robot_name, description) in enumerate(cfg["robots"].items())
-    ]
+        start_index += len(targets[robot_name])
 
     total_done = total_skipped = 0
     if args.workers > 1 and len(jobs) > 1:
-        with ProcessPoolExecutor(max_workers=args.workers) as ex:
+        with ProcessPoolExecutor(max_workers=args.workers, max_tasks_per_child=1) as ex:  # frees robot and GL memory
             for _rname, done, skipped in ex.map(_render_robot_job, jobs):
                 total_done += done
                 total_skipped += skipped
