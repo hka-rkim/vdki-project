@@ -115,6 +115,17 @@ def normalized_angles(samples: list[Sample]) -> Tensor:
     return angles
 
 
+def compute_class_weights(samples: list[Sample]) -> tuple[Tensor, Tensor]:
+    """Compute inverse-frequency class weights normalized to mean 1 for elbow and wrist."""
+    num_classes = len(ID_TO_LABEL)
+    elbow_counts = torch.bincount(torch.tensor([s.elbow for s in samples]), minlength=num_classes).float()
+    wrist_counts = torch.bincount(torch.tensor([s.wrist for s in samples]), minlength=num_classes).float()
+    if (elbow_counts == 0).any() or (wrist_counts == 0).any():
+        raise ValueError("Cannot compute class weights when a class has zero samples")
+    n = float(len(samples))
+    return n / (num_classes * elbow_counts), n / (num_classes * wrist_counts)
+
+
 def load_samples(samples: list[Sample], config: TrainingConfig) -> TensorDataset:
     labels = torch.tensor([(sample.elbow, sample.wrist) for sample in samples])
     if config.model.name == "keypoint_mlp":

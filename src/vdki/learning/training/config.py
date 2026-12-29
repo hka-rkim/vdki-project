@@ -45,3 +45,4 @@ class TrainingConfig:
     angle_loss_weight: float = 0.0
     focal_gamma: float = 0.0
     accumulate_grad_batches: int = 1
+    use_class_weights: bool = False

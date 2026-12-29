@@ -13,7 +13,7 @@ from torch.utils.data import DataLoader
 
 from vdki.dataset import PROJECT_ROOT
 from vdki.learning.training.config import TrainingConfig
-from vdki.learning.training.data import AugmentedImageDataset, load_samples, read_splits
+from vdki.learning.training.data import AugmentedImageDataset, compute_class_weights, load_samples, read_splits
 from vdki.learning.training.module import PoseClassifier
 
 
@@ -30,6 +30,9 @@ def main(cfg: DictConfig) -> None:
         extra_train_runs=config.dataset.extra_train_runs,
         manifest=config.dataset.manifest,
     )
+    elbow_weights, wrist_weights = compute_class_weights(splits["train"]) if config.use_class_weights else (None, None)
+    if elbow_weights is not None and wrist_weights is not None:
+        print(f"Class weights: elbow={elbow_weights.tolist()} wrist={wrist_weights.tolist()}", flush=True)
     loaders = {}
     for split, samples in splits.items():
         print(f"Loading {len(samples)} {split} samples", flush=True)
@@ -77,7 +80,11 @@ def main(cfg: DictConfig) -> None:
             EarlyStopping(monitor="val/loss", patience=config.patience, verbose=True),
         ],
     )
-    trainer.fit(PoseClassifier(config), loaders["train"], loaders["val"])
+    trainer.fit(
+        PoseClassifier(config, elbow_weights=elbow_weights, wrist_weights=wrist_weights),
+        loaders["train"],
+        loaders["val"],
+    )
     print(f"Best checkpoint: {checkpoint.best_model_path}")
     print(f"Best pose checkpoint: {pose_checkpoint.best_model_path}")
 

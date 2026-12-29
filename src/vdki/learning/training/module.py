@@ -11,16 +11,33 @@ from vdki.learning.models.dinov2_keypoints import DinoKeypointModel
 from .config import TrainingConfig
 
 
-def _classification_loss(logits: Tensor, targets: Tensor, *, smoothing: float, gamma: float) -> Tensor:
+def _classification_loss(
+    logits: Tensor,
+    targets: Tensor,
+    *,
+    smoothing: float,
+    gamma: float,
+    weight: Tensor | None = None,
+) -> Tensor:
     if gamma <= 0:
-        return cross_entropy(logits, targets, label_smoothing=smoothing)
-    ce = cross_entropy(logits, targets, reduction="none", label_smoothing=smoothing)
+        return cross_entropy(logits, targets, weight=weight, label_smoothing=smoothing)
+    ce = cross_entropy(logits, targets, weight=weight, reduction="none", label_smoothing=smoothing)
     pt = torch.exp(-cross_entropy(logits, targets, reduction="none"))
     return (((1.0 - pt) ** gamma) * ce).mean()
 
 
 class PoseClassifier(lightning.LightningModule):
-    def __init__(self, config: TrainingConfig, *, initialize: bool = True) -> None:
+    elbow_weights: Tensor | None
+    wrist_weights: Tensor | None
+
+    def __init__(
+        self,
+        config: TrainingConfig,
+        *,
+        initialize: bool = True,
+        elbow_weights: Tensor | None = None,
+        wrist_weights: Tensor | None = None,
+    ) -> None:
         super().__init__()
         self.save_hyperparameters(asdict(config))
         self.config = config
@@ -29,6 +46,8 @@ class PoseClassifier(lightning.LightningModule):
             initialize=initialize,
             predict_angles=config.angle_loss_weight > 0,
         )
+        self.register_buffer("elbow_weights", elbow_weights, persistent=False)
+        self.register_buffer("wrist_weights", wrist_weights, persistent=False)
 
     def forward(self, inputs: Tensor, keypoints: Tensor | None = None) -> tuple[Tensor, Tensor]:
         if isinstance(self.model, DinoKeypointModel):
@@ -51,9 +70,11 @@ class PoseClassifier(lightning.LightningModule):
                 raise ValueError(f"Expected 2 or 3 tensors in batch, got {len(batch)}")
         smoothing = self.config.label_smoothing if stage == "train" else 0.0
         gamma = self.config.focal_gamma if stage == "train" else 0.0
+        ew = self.elbow_weights if stage == "train" else None
+        ww = self.wrist_weights if stage == "train" else None
         loss = (
-            _classification_loss(elbow, labels[:, 0], smoothing=smoothing, gamma=gamma)
-            + _classification_loss(wrist, labels[:, 1], smoothing=smoothing, gamma=gamma)
+            _classification_loss(elbow, labels[:, 0], smoothing=smoothing, gamma=gamma, weight=ew)
+            + _classification_loss(wrist, labels[:, 1], smoothing=smoothing, gamma=gamma, weight=ww)
         ) / 2
         elbow_ok = elbow.argmax(1) == labels[:, 0]
         wrist_ok = wrist.argmax(1) == labels[:, 1]
