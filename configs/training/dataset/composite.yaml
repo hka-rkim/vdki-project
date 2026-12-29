@@ -1,4 +1,5 @@
 run: run_01_composite
+manifest: manifest_bisector.jsonl
 size: 160
 margin: 0.1
 augment: false

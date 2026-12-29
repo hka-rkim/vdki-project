@@ -24,6 +24,8 @@ class PoseLabels(TypedDict):
     flange_pitch_deg: float
     elbow_bend_deg: float
     wrist_bend_deg: float
+    elbow_bisector_pitch_deg: float
+    wrist_bisector_pitch_deg: float
     elbow_ambiguous: bool
     wrist_ambiguous: bool
     ambiguous: bool
@@ -67,6 +69,8 @@ class Metadata(TypedDict, total=False):
     keypoint_names: list[str]
     keypoints_px: list[list[float]]
     keypoints_3d: list[list[float]]
+    forearm_end_3d: list[float]
+    flange_axis_3d: list[float]
     bbox_xyxy: list[int] | None
     pose_labels: PoseLabels
     mode: str

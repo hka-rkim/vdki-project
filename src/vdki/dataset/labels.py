@@ -10,18 +10,16 @@ Physical forearm vector:
   NOTE: The 5 keypoints fed to a Keypoint-Net stay identical across all robots (using J5);
   `forearm_end_3d` only refines the ground-truth forearm pitch label on offset-wrist cobots.
 
-Geometric definition (user-approved +-10 deg threshold):
-  - Ellbogen OBEN  (elbow="up"):   forearm points DOWN (pitch <= -10°) AND elbow is bent
-                                   over the top (bend >= 20°, forearm slopes lower than upper arm).
-  - Ellbogen UNTEN (elbow="down"): forearm points UP   (pitch >= +10°) AND elbow is bent
-                                   underneath in a V-shape (bend >= 20°, forearm slopes higher than upper arm;
-                                   straight vertical arms without an elbow bend remain neutral).
-  - Handgelenk OBEN  (wrist="up"):   flange points DOWN (pitch <= -10°).
-  - Handgelenk UNTEN (wrist="down"): flange points UP   (pitch >= +10°).
-  - Nichts davon: both elbow == "none" and wrist == "none" (|pitch| <= 5° or straight elbow).
+Geometric definition (same rule as the Label Studio guides, for elbow and wrist alike):
+  Extend both links beyond the joint and take the bisector of the two extensions
+  (elbow: upper arm and forearm; wrist: forearm and flange axis).
+  - OBEN  ("up"):   bisector points more than 10° above the horizontal.
+  - UNTEN ("down"): bisector points more than 10° below the horizontal.
+  - Neutral ("none"): bisector within 10° of the horizontal, or joint within 10° of straight.
+  - Nichts davon: both elbow == "none" and wrist == "none".
 
-Borderline poses inside the dead-zones (pitch 5°..10° or elbow bend 12°..20°) are flagged
-`ambiguous=True` so training loaders can exclude ambiguous boundary examples.
+Poses within 2.5° of a deciding threshold are flagged `ambiguous=True` so exports can exclude
+them. The flag never changes the label itself.
 """
 
 import math
@@ -33,6 +31,9 @@ from .models import PoseLabels
 
 SEMANTIC_KEYPOINTS = ("base", "shoulder", "elbow", "wrist", "flange_tip")
 MIN_LINK_LENGTH = 1e-8
+
+NEUTRAL_MAX_DEG = 10.0  # bisector to horizontal, and joint bend from straight
+AMBIGUOUS_MARGIN_DEG = 2.5
 
 LABEL_TO_ID = {"none": 0, "up": 1, "down": 2}
 ID_TO_LABEL = {v: k for k, v in LABEL_TO_ID.items()}
@@ -71,14 +72,33 @@ def bend_angle_deg(v_in: NDArray[np.float64], v_out: NDArray[np.float64]) -> flo
     return float(math.degrees(math.acos(cos_a)))
 
 
+def bisector_pitch_deg(v_in: NDArray[np.float64], v_out: NDArray[np.float64]) -> float:
+    """Pitch of the bisector between both links extended beyond their shared joint.
+
+    `v_in` points into the joint and `v_out` away from it, so the extensions are +v_in and -v_out."""
+    a = np.asarray(v_in, dtype=float)
+    b = np.asarray(v_out, dtype=float)
+    na, nb = float(np.linalg.norm(a)), float(np.linalg.norm(b))
+    if na < MIN_LINK_LENGTH or nb < MIN_LINK_LENGTH:
+        return 0.0
+    return link_pitch_deg(a / na - b / nb)
+
+
+def classify_joint(bisector_pitch: float, bend: float) -> tuple[str, bool]:
+    """Return the label of one joint and whether it lies close to a deciding threshold."""
+    near_straight = abs(bend - NEUTRAL_MAX_DEG) < AMBIGUOUS_MARGIN_DEG
+    near_horizontal = abs(abs(bisector_pitch) - NEUTRAL_MAX_DEG) < AMBIGUOUS_MARGIN_DEG
+    if bend <= NEUTRAL_MAX_DEG:
+        return "none", near_straight
+    if abs(bisector_pitch) <= NEUTRAL_MAX_DEG:
+        return "none", near_horizontal
+    return ("up" if bisector_pitch > 0 else "down"), near_straight or near_horizontal
+
+
 def label_pose(
     keypoints_3d: NDArray[np.float64] | list[list[float]],
     forearm_end_3d: NDArray[np.float64] | list[float] | None = None,
     flange_dir_3d: NDArray[np.float64] | list[float] | None = None,
-    neutral_max_deg: float = 5.0,
-    active_min_deg: float = 10.0,
-    elbow_bend_neutral: float = 12.0,
-    elbow_bend_active: float = 20.0,
 ) -> PoseLabels:
     """Compute RKIM static pose labels from the 5 semantic 3D keypoints (shape (5, 3))."""
     kp = np.asarray(keypoints_3d, dtype=float)
@@ -96,40 +116,10 @@ def label_pose(
     elbow_bend = bend_angle_deg(v_upper, v_fore)
     wrist_bend = bend_angle_deg(v_fore, v_flange)
 
-    mid_pitch = 0.5 * (neutral_max_deg + active_min_deg)
-    mid_bend = 0.5 * (elbow_bend_neutral + elbow_bend_active)
-
-    # --- Elbow classification ---
-    # Requires a clear vertical slope of the forearm AND a genuine convex bend at the elbow:
-    #   up   ("OBEN"):  forearm slopes down AND lower than upper arm (elbow sits at top peak)
-    #   down ("UNTEN"): forearm slopes up   AND higher than upper arm (elbow sits in bottom V-valley)
-    elbow_amb = False
-    if fore_pitch <= -active_min_deg and elbow_bend >= elbow_bend_active and fore_pitch < upper_pitch - 8.0:
-        elbow = "up"
-    elif fore_pitch >= active_min_deg and elbow_bend >= elbow_bend_active and fore_pitch > upper_pitch + 8.0:
-        elbow = "down"
-    elif abs(fore_pitch) <= neutral_max_deg or elbow_bend <= elbow_bend_neutral:
-        elbow = "none"
-    else:
-        elbow_amb = True
-        if fore_pitch <= -mid_pitch and elbow_bend >= mid_bend and fore_pitch < upper_pitch:
-            elbow = "up"
-        elif fore_pitch >= mid_pitch and elbow_bend >= mid_bend and fore_pitch > upper_pitch:
-            elbow = "down"
-        else:
-            elbow = "none"
-
-    # --- Wrist classification (purely by flange direction: down -> "up"/OBEN, up -> "down"/UNTEN) ---
-    wrist_amb = False
-    if flange_pitch <= -active_min_deg:
-        wrist = "up"
-    elif flange_pitch >= active_min_deg:
-        wrist = "down"
-    elif abs(flange_pitch) <= neutral_max_deg:
-        wrist = "none"
-    else:
-        wrist_amb = True
-        wrist = "up" if flange_pitch <= -mid_pitch else ("down" if flange_pitch >= mid_pitch else "none")
+    elbow_bisector = bisector_pitch_deg(v_upper, v_fore)
+    wrist_bisector = bisector_pitch_deg(v_fore, v_flange)
+    elbow, elbow_amb = classify_joint(elbow_bisector, elbow_bend)
+    wrist, wrist_amb = classify_joint(wrist_bisector, wrist_bend)
 
     return {
         "elbow": elbow,
@@ -148,6 +138,8 @@ def label_pose(
         "flange_pitch_deg": round(flange_pitch, 2),
         "elbow_bend_deg": round(elbow_bend, 2),
         "wrist_bend_deg": round(wrist_bend, 2),
+        "elbow_bisector_pitch_deg": round(elbow_bisector, 2),
+        "wrist_bisector_pitch_deg": round(wrist_bisector, 2),
         "elbow_ambiguous": elbow_amb,
         "wrist_ambiguous": wrist_amb,
         "ambiguous": elbow_amb or wrist_amb,
