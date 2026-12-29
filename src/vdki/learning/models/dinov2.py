@@ -36,14 +36,17 @@ class DinoFeatures(nn.Module):
                     layer.requires_grad_(True)
 
     def forward(self, images: Tensor) -> Tensor:
+        cls_token, patches = self.tokens(images)
+        return cls_token if self.pooling == "cls" else patches
+
+    def tokens(self, images: Tensor) -> tuple[Tensor, Tensor]:
+        """Return the CLS token (B, C) and the patch grid (B, C, H, W)."""
         with torch.set_grad_enabled(torch.is_grad_enabled() and not self.frozen):
             tokens: Tensor = self.encoder(pixel_values=images).last_hidden_state
-        if self.pooling == "cls":
-            return tokens[:, 0]
         patch_size = self.encoder.config.patch_size
         patch_h, patch_w = (patch_size, patch_size) if isinstance(patch_size, int) else (patch_size[0], patch_size[1])
         grid_h, grid_w = images.shape[-2] // patch_h, images.shape[-1] // patch_w
-        return tokens[:, 1:].transpose(1, 2).reshape(images.shape[0], -1, grid_h, grid_w)
+        return tokens[:, 0], tokens[:, 1:].transpose(1, 2).reshape(images.shape[0], -1, grid_h, grid_w)
 
 
 class SpatialPatchNeck(nn.Module):

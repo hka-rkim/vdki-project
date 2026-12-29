@@ -9,6 +9,7 @@ class ModelConfig:
     pretrained: bool = False
     unfreeze_blocks: int | None = None
     pooling: str = "cls"
+    wrist_view: bool = False
 
 
 @dataclass
@@ -46,3 +47,5 @@ class TrainingConfig:
     focal_gamma: float = 0.0
     accumulate_grad_batches: int = 1
     use_class_weights: bool = False
+    link_loss_weight: float = 2.0
+    keypoint_loss_weight: float = 1.0

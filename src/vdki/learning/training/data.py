@@ -38,6 +38,7 @@ class Sample:
     wrist: int
     points: list[list[float]]
     angles: tuple[float, ...] = ()
+    viewport_run: str = ""
 
 
 def read_splits(
@@ -70,7 +71,15 @@ def read_splits(
                     else ()
                 )
                 splits[split].append(
-                    Sample(path, tuple(row["bbox_xyxy"]), elbow, wrist, row.get("keypoints_px", []), angles)
+                    Sample(
+                        path,
+                        tuple(row["bbox_xyxy"]),
+                        elbow,
+                        wrist,
+                        row.get("keypoints_px", []),
+                        angles,
+                        viewport_run=Path(row["viewport_rgb_path"]).parent.name,
+                    )
                 )
 
     _read_manifest(run, train_only=False)
@@ -79,13 +88,18 @@ def read_splits(
     return splits
 
 
+def crop_square(sample: Sample, margin: float) -> tuple[int, int, int]:
+    """Left, top and side length of the square crop around the robot in pixels."""
+    x1, y1, x2, y2 = sample.box
+    side = round(max(x2 - x1, y2 - y1) * (1 + 2 * margin))
+    return (x1 + x2 - side) // 2, (y1 + y2 - side) // 2, side
+
+
 def load_crops(samples: list[Sample], config: DatasetConfig) -> Tensor:
     """Square crop around the robot in pixel coordinates. PIL pads outside the image with black."""
 
     def crop(sample: Sample) -> Tensor:
-        x1, y1, x2, y2 = sample.box
-        side = round(max(x2 - x1, y2 - y1) * (1 + 2 * config.margin))
-        left, top = (x1 + x2 - side) // 2, (y1 + y2 - side) // 2
+        left, top, side = crop_square(sample, config.margin)
         with Image.open(sample.path) as image:
             region = image.crop((left, top, left + side, top + side)).convert("RGB")
             resized = region.resize((config.size, config.size), Image.Resampling.BILINEAR)
@@ -130,6 +144,10 @@ def load_samples(samples: list[Sample], config: TrainingConfig) -> TensorDataset
     labels = torch.tensor([(sample.elbow, sample.wrist) for sample in samples])
     if config.model.name == "keypoint_mlp":
         return TensorDataset(normalized_keypoints(samples), labels)
+    if config.model.name == "dinov2_links":
+        from .link_data import load_link_samples
+
+        return load_link_samples(samples, config.dataset)
     images = load_crops(samples, config.dataset)
     if config.model.name == "dinov2_keypoints":
         return TensorDataset(images, normalized_keypoints(samples), labels)

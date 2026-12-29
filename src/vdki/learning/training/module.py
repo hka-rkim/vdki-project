@@ -3,27 +3,13 @@ from dataclasses import asdict
 import lightning
 import torch
 from torch import Tensor
-from torch.nn.functional import cross_entropy, smooth_l1_loss
+from torch.nn.functional import smooth_l1_loss
 
 from vdki.learning.models import build_model
 from vdki.learning.models.dinov2_keypoints import DinoKeypointModel
 
 from .config import TrainingConfig
-
-
-def _classification_loss(
-    logits: Tensor,
-    targets: Tensor,
-    *,
-    smoothing: float,
-    gamma: float,
-    weight: Tensor | None = None,
-) -> Tensor:
-    if gamma <= 0:
-        return cross_entropy(logits, targets, weight=weight, label_smoothing=smoothing)
-    ce = cross_entropy(logits, targets, weight=weight, reduction="none", label_smoothing=smoothing)
-    pt = torch.exp(-cross_entropy(logits, targets, reduction="none"))
-    return (((1.0 - pt) ** gamma) * ce).mean()
+from .losses import classification_loss
 
 
 class PoseClassifier(lightning.LightningModule):
@@ -73,8 +59,8 @@ class PoseClassifier(lightning.LightningModule):
         ew = self.elbow_weights if stage == "train" else None
         ww = self.wrist_weights if stage == "train" else None
         loss = (
-            _classification_loss(elbow, labels[:, 0], smoothing=smoothing, gamma=gamma, weight=ew)
-            + _classification_loss(wrist, labels[:, 1], smoothing=smoothing, gamma=gamma, weight=ww)
+            classification_loss(elbow, labels[:, 0], smoothing=smoothing, gamma=gamma, weight=ew)
+            + classification_loss(wrist, labels[:, 1], smoothing=smoothing, gamma=gamma, weight=ww)
         ) / 2
         elbow_ok = elbow.argmax(1) == labels[:, 0]
         wrist_ok = wrist.argmax(1) == labels[:, 1]

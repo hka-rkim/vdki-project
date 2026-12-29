@@ -9,11 +9,13 @@ from hydra.core.hydra_config import HydraConfig
 from lightning.pytorch.callbacks import EarlyStopping, ModelCheckpoint
 from lightning.pytorch.loggers import CSVLogger, Logger, WandbLogger
 from omegaconf import DictConfig, OmegaConf
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, Dataset
 
 from vdki.dataset import PROJECT_ROOT
 from vdki.learning.training.config import TrainingConfig
 from vdki.learning.training.data import AugmentedImageDataset, compute_class_weights, load_samples, read_splits
+from vdki.learning.training.link_data import AugmentedLinkDataset
+from vdki.learning.training.link_module import LinkPoseClassifier
 from vdki.learning.training.module import PoseClassifier
 
 
@@ -33,16 +35,18 @@ def main(cfg: DictConfig) -> None:
     elbow_weights, wrist_weights = compute_class_weights(splits["train"]) if config.use_class_weights else (None, None)
     if elbow_weights is not None and wrist_weights is not None:
         print(f"Class weights: elbow={elbow_weights.tolist()} wrist={wrist_weights.tolist()}", flush=True)
+    link_model = config.model.name == "dinov2_links"
     loaders = {}
     for split, samples in splits.items():
         print(f"Loading {len(samples)} {split} samples", flush=True)
         base = load_samples(samples, config)
         use_augment = split == "train" and config.dataset.augment and config.model.name != "keypoint_mlp"
-        data_split = (
-            AugmentedImageDataset(base, config.dataset.size, flip_extra=config.model.name == "dinov2_keypoints")
-            if use_augment
-            else base
-        )
+        data_split: Dataset[tuple[torch.Tensor, ...]] = base
+        if use_augment and link_model:
+            data_split = AugmentedLinkDataset(base, config.dataset.size)
+        elif use_augment:
+            flip_keypoints = config.model.name == "dinov2_keypoints"
+            data_split = AugmentedImageDataset(base, config.dataset.size, flip_extra=flip_keypoints)
         loaders[split] = DataLoader(data_split, batch_size=config.batch_size, shuffle=split == "train")
     csv = CSVLogger(str(output), name="csv", version="")
     loggers: list[Logger] = [csv]
@@ -80,11 +84,12 @@ def main(cfg: DictConfig) -> None:
             EarlyStopping(monitor="val/loss", patience=config.patience, verbose=True),
         ],
     )
-    trainer.fit(
-        PoseClassifier(config, elbow_weights=elbow_weights, wrist_weights=wrist_weights),
-        loaders["train"],
-        loaders["val"],
+    module: lightning.LightningModule = (
+        LinkPoseClassifier(config)
+        if link_model
+        else PoseClassifier(config, elbow_weights=elbow_weights, wrist_weights=wrist_weights)
     )
+    trainer.fit(module, loaders["train"], loaders["val"])
     print(f"Best checkpoint: {checkpoint.best_model_path}")
     print(f"Best pose checkpoint: {pose_checkpoint.best_model_path}")
 
