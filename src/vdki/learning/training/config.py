@@ -9,6 +9,7 @@ class ModelConfig:
     pretrained: bool = False
     unfreeze_blocks: int | None = None
     pooling: str = "cls"
+    wrist_view: bool = False
 
 
 @dataclass
@@ -18,6 +19,7 @@ class DatasetConfig:
     margin: float
     augment: bool = False
     extra_train_runs: list[str] = field(default_factory=list)
+    manifest: str = "manifest.jsonl"
 
 
 @dataclass
@@ -44,3 +46,6 @@ class TrainingConfig:
     angle_loss_weight: float = 0.0
     focal_gamma: float = 0.0
     accumulate_grad_batches: int = 1
+    use_class_weights: bool = False
+    link_loss_weight: float = 2.0
+    keypoint_loss_weight: float = 1.0

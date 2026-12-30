@@ -25,7 +25,10 @@ Mit `--help` siehst du die verfügbaren Optionen, zum Beispiel `uv run vdki-expo
 Der Befehl `uv run vdki-train` startet [das Trainingsmodul](src/vdki/learning/cli/train.py).
 Du kannst es auch mit `uv run python -m vdki.learning.cli.train` aufrufen.
 
-Lege `manifest.jsonl` und die Composite-PNGs in `data/photos/run_01_composite/` ab.
+Lege `manifest_bisector.jsonl` und die Composite-PNGs in `data/photos/run_01_composite/` ab.
+Das Manifest folgt derselben Regel wie die Grafiken in Label Studio: Die Winkelhalbierende der
+verlängerten Glieder zeigt mehr als 10° nach oben (`up`) oder unten (`down`), sonst gilt `none`.
+Ältere `manifest.jsonl` enthalten Labels nach der früheren Regel (Neigung von Unterarm und Flansch).
 Alternativ kann `VDKI_DATA` auf einen Datenordner mit derselben Struktur zeigen.
 Für das Keypoint-Experiment genügt das Manifest.
 

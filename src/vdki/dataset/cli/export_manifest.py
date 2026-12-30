@@ -5,6 +5,9 @@
 
 Robot-level splitting guarantees that validation and test robots are completely unseen during training,
 directly measuring cross-robot generalization as required by RKIM Part 1.
+
+Labels are recomputed with the bisector rule in `vdki.dataset.labels`. Older `manifest.jsonl` files
+use the previous forearm/flange pitch rule and stay untouched.
 """
 
 import argparse
@@ -13,6 +16,7 @@ from collections import Counter
 from pathlib import Path
 
 from vdki import dataset
+from vdki.dataset.balance import capped_indices, relabel
 from vdki.dataset.labels import ALL_CLASS_COMBOS
 from vdki.dataset.splits import assign_robot_splits, robot_maker
 
@@ -25,9 +29,10 @@ def main() -> None:
     p.add_argument(
         "--photos", required=True, help="photo run under data/photos/ (e.g. run_01_composite or run_01_flux)"
     )
-    p.add_argument("--out", type=Path, help="output JSONL path (default: data/photos/<photos>/manifest.jsonl)")
+    p.add_argument("--out", type=Path, help="output JSONL path (default: data/photos/<photos>/manifest_bisector.jsonl)")
     p.add_argument("--only-sam-ok", action="store_true", help="keep only samples where <id>_check.json has ok=true")
-    p.add_argument("--drop-ambiguous", action="store_true", help="exclude samples with pose_labels.ambiguous=true")
+    p.add_argument("--drop-ambiguous", action="store_true", help="exclude samples close to a label threshold")
+    p.add_argument("--max-per-robot-class", type=int, help="randomly cap each (robot, class) group for a balanced set")
     p.add_argument("--val-frac", type=float, default=0.12)
     p.add_argument("--test-frac", type=float, default=0.12)
     p.add_argument("--seed", type=int, default=42)
@@ -35,7 +40,7 @@ def main() -> None:
 
     vp_dir = dataset.viewport_dir(args.run)
     ph_dir = dataset.photo_dir(args.photos)
-    out_path = args.out or (ph_dir / "manifest.jsonl")
+    out_path = args.out or (ph_dir / "manifest_bisector.jsonl")
 
     # First pass: collect available samples and unique robots
     entries = []
@@ -50,11 +55,15 @@ def main() -> None:
         check = dataset.read_json(pf["check"]) if pf["check"].exists() else None
         if args.only_sam_ok and not (check and check.get("ok")):
             continue
-        pl = vmeta["pose_labels"]
+        pl = relabel(vmeta)
         if args.drop_ambiguous and pl.get("ambiguous"):
             continue
         robots_seen.add(vmeta["robot"])
-        entries.append((sid, vf, pf, vmeta, pmeta, check))
+        entries.append((sid, vf, pf, vmeta, pmeta, check, pl))
+
+    if args.max_per_robot_class:
+        groups = [(vmeta["robot"], f"{pl['elbow']}_{pl['wrist']}") for _, _, _, vmeta, _, _, pl in entries]
+        entries = [entries[i] for i in capped_indices(groups, args.max_per_robot_class, args.seed)]
 
     # Split all viewport robots before filtering so every photo run uses the same splits.
     all_robots = sorted(
@@ -66,8 +75,7 @@ def main() -> None:
     combo_counts: Counter[str] = Counter()
     amb_count = 0
     rows = []
-    for sid, vf, pf, vmeta, pmeta, check in entries:
-        pl = vmeta["pose_labels"]
+    for sid, vf, pf, vmeta, pmeta, check, pl in entries:
         combo = f"{pl['elbow']}_{pl['wrist']}"
         split = splits[vmeta["robot"]]
         split_counts[split] += 1
@@ -110,6 +118,8 @@ def main() -> None:
                     "flange_pitch_deg": pl["flange_pitch_deg"],
                     "elbow_bend_deg": pl["elbow_bend_deg"],
                     "wrist_bend_deg": pl["wrist_bend_deg"],
+                    "elbow_bisector_pitch_deg": pl["elbow_bisector_pitch_deg"],
+                    "wrist_bisector_pitch_deg": pl["wrist_bisector_pitch_deg"],
                 },
                 "sam_ok": check["ok"] if check else None,
                 "sam_iou": check["iou"] if check else None,

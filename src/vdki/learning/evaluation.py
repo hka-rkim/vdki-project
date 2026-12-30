@@ -16,6 +16,7 @@ from vdki.dataset.labels import ID_TO_LABEL
 from .models.dinov2_keypoints import DinoKeypointModel
 from .training.config import TrainingConfig
 from .training.data import load_samples, read_splits
+from .training.link_module import LinkPoseClassifier
 from .training.module import PoseClassifier
 
 
@@ -41,10 +42,14 @@ def validate_checkpoint(run: Path) -> tuple[Tensor, Tensor]:
     if not isinstance(config, TrainingConfig):
         raise ValueError("Invalid checkpoint configuration")
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = PoseClassifier(config, initialize=False)
+    model = (
+        LinkPoseClassifier(config, initialize=False)
+        if config.model.name == "dinov2_links"
+        else PoseClassifier(config, initialize=False)
+    )
     model.load_state_dict(checkpoint["state_dict"])
     model.to(device).eval()
-    samples = read_splits(config.dataset.run)["val"]
+    samples = read_splits(config.dataset.run, manifest=config.dataset.manifest)["val"]
     data = load_samples(samples, config)
     predictions = []
     mixed = device.type == "cuda" and torch.cuda.is_bf16_supported()

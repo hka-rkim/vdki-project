@@ -1,0 +1,5 @@
+name: dinov2_links
+pretrained: true
+dropout: 0.3
+unfreeze_blocks: null
+wrist_view: false

@@ -1,0 +1,24 @@
+# @package _global_
+defaults:
+  - override /model: dinov2_links
+
+experiment_name: 20_dinov2_518_links_wrist_view
+model:
+  unfreeze_blocks: 6
+  wrist_view: true
+dataset:
+  run: run_02_composite
+  manifest: manifest_balanced.jsonl
+  size: 518
+  margin: 0.1
+  augment: true
+optimizer:
+  lr: 0.00001
+  head_lr: 0.0003
+batch_size: 8
+accumulate_grad_batches: 2
+patience: 15
+label_smoothing: 0.05
+link_loss_weight: 2.0
+keypoint_loss_weight: 1.0
+focal_gamma: 2.0
