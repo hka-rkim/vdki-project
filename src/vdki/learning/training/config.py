@@ -18,6 +18,7 @@ class DatasetConfig:
     size: int
     margin: float
     augment: bool = False
+    mix_blender: bool = False
     extra_train_runs: list[str] = field(default_factory=list)
     manifest: str = "manifest.jsonl"
 

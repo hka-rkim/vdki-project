@@ -81,3 +81,35 @@ uv run lint-imports
 ```
 
 Zum automatischen Aufräumen nutze `uv run ruff check --fix .` und danach `uv run ruff format .`.
+
+## Gemeinsames Training mit Blender
+
+Die eigenen synthetischen Fotos bilden einen Datensatz namens `synthetic`. Die Namen der
+Renderläufe dienen beim Export als Quellen. Die Originalbilder und Metadaten bleiben an ihrem
+Speicherort. Blender kommt separat aus `data/photos/blender_render/` mit `annotations.csv`
+und `images/`. Echte Bilder bleiben außerhalb des Trainings.
+
+```sh
+uv run vdki-consolidate run_01 run_02 run_03a --seed 42
+uv run vdki-train experiment=21_links_synthetic_blender
+uv run vdki-train experiment=22_angles_synthetic_blender
+```
+
+Der Export erwartet vollständige Läufe mit denselben Robotern. Er ordnet alle Roboter vor
+dem Filtern mit Seed 42 zu, berechnet die Winkelhalbierenden neu und entfernt Grenzfälle,
+bytegleiche Bilder sowie FLUX-Fotos ohne bestandene SAM-Prüfung. Unter `data/photos/synthetic/`
+enthält `manifest_balanced.jsonl` eine feste Auswahl mit gleich vielen Posen pro Roboter und
+Klassenkombination innerhalb jedes Splits. `summary.json` enthält die Zählungen.
+Beide Experimente verwenden in jeder Epoche dieselben eigenen Fotos in zufälliger Reihenfolge.
+`reserve/manifest.jsonl` listet alle übrigen geeigneten Varianten mit ihren ursprünglichen
+Roboter-Splits auf. Diese Bilder bleiben für spätere Ergänzungen außerhalb des Trainings.
+
+Blender verwendet dieselbe 10°-Regel mit 4° Sicherheitsabstand wegen der Rückprojektion.
+Der Import nutzt Tiefen in Metern und horizontale Sichtwinkel in Grad. Die Achsen zeigen nach
+rechts, horizontal in Blickrichtung und nach oben. Der fehlende Basispunkt wird maskiert.
+Roboter aus Validierung und Test bleiben auch unter bekannten Aliasnamen ausgeschlossen.
+Die 13.770 eigenen Trainingsbilder und 5.594 Blender-Bilder werden gemeinsam gemischt.
+Pro Epoche kommt jedes Bild genau einmal vor. Die Anteile pro Batch variieren.
+Die Gesamtmischung ist dadurch nicht exakt klassenbalanciert. Beide Läufe starten bei DINOv2 mit Seed 42, 518 Pixeln und
+maximal 50 Epochen. Die temporären Bildausschnitte benötigen rund 19 GB freien Speicher
+im Datenordner. Die Metriken und Checkpoints bleiben lokal unter `outputs/`.

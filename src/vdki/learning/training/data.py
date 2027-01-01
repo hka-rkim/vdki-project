@@ -1,6 +1,7 @@
 """Load RGB crops or ground-truth 2D coordinates from the same manifest splits."""
 
 import json
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,6 +40,7 @@ class Sample:
     points: list[list[float]]
     angles: tuple[float, ...] = ()
     viewport_run: str = ""
+    directions: list[list[float]] | None = None
 
 
 def read_splits(
@@ -63,7 +65,9 @@ def read_splits(
                     raise ValueError(f"Inconsistent labels for {row['id']}")
                 if "keypoints_px" in row and tuple(row["keypoint_names"]) != SEMANTIC_KEYPOINTS:
                     raise ValueError(f"Unexpected keypoint order for {row['id']}")
-                path = dataset.photo_dir(photo_run) / Path(row["image_path"]).name
+                image_path = Path(row["image_path"])
+                source = image_path.parent.name if photo_run == "synthetic" else photo_run
+                path = dataset.photo_dir(source) / image_path.name
                 raw_angles = row.get("angles")
                 angles = (
                     tuple(float(raw_angles[key]) / scale for key, scale in zip(ANGLE_KEYS, ANGLE_SCALES, strict=True))
@@ -106,6 +110,19 @@ def load_crops(samples: list[Sample], config: DatasetConfig) -> Tensor:
         return torch.from_numpy(np.array(resized))
 
     with ThreadPoolExecutor(max_workers=8) as pool:
+        if config.mix_blender:
+            # Back the crops with a temporary file so large pools do not exhaust RAM.
+            shape = (len(samples), config.size, config.size, 3)
+            with tempfile.NamedTemporaryFile(dir=dataset.DATA_DIR) as cache:
+                images = torch.from_file(cache.name, shared=True, size=int(np.prod(shape)), dtype=torch.uint8).view(
+                    shape
+                )
+                chunk = 128
+                for start in range(0, len(samples), chunk):
+                    batch = samples[start : start + chunk]
+                    for dest, source in zip(images[start : start + len(batch)], pool.map(crop, batch), strict=True):
+                        dest.copy_(source)
+            return images.permute(0, 3, 1, 2)
         images = torch.stack(list(pool.map(crop, samples))).permute(0, 3, 1, 2)
     return images
 

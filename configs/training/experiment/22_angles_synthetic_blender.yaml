@@ -1,0 +1,24 @@
+# @package _global_
+defaults:
+  - override /model: dinov2
+
+experiment_name: 22_angles_synthetic_blender
+tracking: disabled
+model:
+  unfreeze_blocks: 6
+dataset:
+  run: synthetic
+  mix_blender: true
+  manifest: manifest_balanced.jsonl
+  size: 518
+  margin: 0.1
+  augment: true
+optimizer:
+  lr: 0.00001
+  head_lr: 0.0003
+batch_size: 8
+accumulate_grad_batches: 2
+patience: 15
+label_smoothing: 0.05
+angle_loss_weight: 1.0
+focal_gamma: 2.0
