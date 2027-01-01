@@ -13,7 +13,7 @@ from vdki.data_generation.simulation.config import (
 from vdki.dataset.labels import SEMANTIC_KEYPOINTS
 
 from .robot import MAX_VISUAL_GROUP, MOUNT_GEOMS, PARALLEL_THRESHOLD, SEVEN_AXIS, TOOL_GEOMS, Robot
-from .scene import _add_filament_look, _add_viewport_scene, _apply_paint_material, _paint_base
+from .scene import _add_filament_look, _add_viewport_scene, _apply_paint_material, _paint_base, _paint_flange
 
 MIN_PAINT_CHROMA = 0.25
 GROUND_TOLERANCE_M = 0.02
@@ -126,16 +126,17 @@ def load_robot(
     look: Lighting | None = None,
     cad_tools: dict[str, str] | None = None,
 ) -> Robot:
-    """Robot source or description with optional paint, base paint and built-in tool.
+    """Robot source or description with optional paint, base paint, flange paint and built-in tool.
     `look`: Filament lighting/material settings (configs/sim.yaml `render`, with a concrete `env`), or None.
     `cad_tools`: optional mapping {tool_name: "hf:...usda"} of real SimReady CAD grippers."""
     if isinstance(description, dict):
         source = description["source"]
         paint = description.get("paint")
         base_paint = description.get("base_paint")
+        flange_paint = description.get("flange_paint")
         has_builtin_tool = bool(description.get("builtin_tool", False))
     else:
-        source, paint, base_paint, has_builtin_tool = description, None, None, False
+        source, paint, base_paint, flange_paint, has_builtin_tool = description, None, None, None, False
     spec = load_spec(source)
     _add_viewport_scene(spec, width, height)
     approx_reach = _inspect_and_ground_spec(spec)
@@ -163,6 +164,8 @@ def load_robot(
     ]
     if base_paint and joint_ids:
         _paint_base(model, joint_ids, base_paint)
+    if flange_paint and joint_ids:
+        _paint_flange(model, joint_ids, flange_paint)
     names = [mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_JOINT, j) for j in joint_ids]
     ranges = np.array([model.jnt_range[j] if model.jnt_limited[j] else (-np.pi, np.pi) for j in joint_ids])
     floor = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "vdki_floor")

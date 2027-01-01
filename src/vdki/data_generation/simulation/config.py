@@ -74,6 +74,7 @@ class RobotDescription(TypedDict, total=False):
     source: str
     paint: list[float]
     base_paint: list[float]
+    flange_paint: list[float]
     builtin_tool: bool
 
 

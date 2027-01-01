@@ -108,13 +108,21 @@ def _apply_paint_material(model: mujoco.MjModel, robot_geoms: NDArray[np.int64],
 
 
 def _paint_base(model: mujoco.MjModel, joint_ids: list[int], rgb: list[float]) -> None:
-    """Recolour visual geoms of the fixed base body (e.g. matte dark KUKA pedestal base under an orange arm)."""
+    """Recolour the fixed base body (e.g. matte dark KUKA pedestal base under an orange arm)."""
     first = int(model.jnt_bodyid[joint_ids[0]])
     base_body = int(model.body_parentid[first])
-    if base_body == 0:
-        return
+    if base_body != 0:
+        _paint_body(model, base_body, rgb)
+
+
+def _paint_flange(model: mujoco.MjModel, joint_ids: list[int], rgb: list[float]) -> None:
+    """Recolour the body turned by the last joint: real tool flanges are bare metal or black, not painted."""
+    _paint_body(model, int(model.jnt_bodyid[joint_ids[-1]]), rgb)
+
+
+def _paint_body(model: mujoco.MjModel, body: int, rgb: list[float]) -> None:
     for g in range(model.ngeom):
-        if model.geom_bodyid[g] != base_body or model.geom_group[g] > MAX_VISUAL_GROUP:
+        if model.geom_bodyid[g] != body or model.geom_group[g] > MAX_VISUAL_GROUP:
             continue
         if (mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, g) or "").startswith("vdki_"):
             continue
