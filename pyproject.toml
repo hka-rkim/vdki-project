@@ -20,6 +20,7 @@ dependencies = [
 [project.scripts]
 vdki-train = "vdki.learning.cli.train:main"
 vdki-export-manifest = "vdki.dataset.cli.export_manifest:main"
+vdki-consolidate = "vdki.dataset.cli.consolidate:main"
 vdki-render-viewports = "vdki.data_generation.cli.render_viewports:main"
 vdki-composite-photos = "vdki.data_generation.cli.composite_photos:main"
 vdki-generate-photos = "vdki.data_generation.cli.generate_photos:main"
