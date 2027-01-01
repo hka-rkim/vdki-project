@@ -16,6 +16,7 @@ from vdki.learning.training.config import TrainingConfig
 from vdki.learning.training.data import AugmentedImageDataset, compute_class_weights, load_samples, read_splits
 from vdki.learning.training.link_data import AugmentedLinkDataset
 from vdki.learning.training.link_module import LinkPoseClassifier
+from vdki.learning.training.mixed import add_blender
 from vdki.learning.training.module import PoseClassifier
 
 
@@ -32,6 +33,8 @@ def main(cfg: DictConfig) -> None:
         extra_train_runs=config.dataset.extra_train_runs,
         manifest=config.dataset.manifest,
     )
+    if config.dataset.mix_blender:
+        add_blender(splits["train"], config.dataset)
     elbow_weights, wrist_weights = compute_class_weights(splits["train"]) if config.use_class_weights else (None, None)
     if elbow_weights is not None and wrist_weights is not None:
         print(f"Class weights: elbow={elbow_weights.tolist()} wrist={wrist_weights.tolist()}", flush=True)

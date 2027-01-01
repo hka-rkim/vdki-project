@@ -34,8 +34,14 @@ def crop_keypoints(samples: list[Sample], margin: float) -> Tensor:
 
 def link_targets(samples: list[Sample]) -> Tensor:
     """3D link directions from the viewport metadata, shape (N, 3, 3)."""
-    metas = [dataset.read_json(dataset.viewport_files(s.viewport_run, s.path.stem)["meta"]) for s in samples]
-    return torch.stack([torch.from_numpy(dataset.link_directions(meta)).float() for meta in metas])
+
+    def directions(s: Sample) -> Tensor:
+        if s.directions is not None:
+            return torch.tensor(s.directions, dtype=torch.float32)
+        meta = dataset.read_json(dataset.viewport_files(s.viewport_run, s.path.stem)["meta"])
+        return torch.from_numpy(dataset.link_directions(meta)).float()
+
+    return torch.stack([directions(s) for s in samples])
 
 
 def load_link_samples(samples: list[Sample], config: DatasetConfig) -> TensorDataset:
